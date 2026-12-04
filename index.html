@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="full-game" content="1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Secret Helper</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css?v=f3a5976">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="phone">
+    <div id="stage"></div>
+    <div id="ui"></div>
+    <p id="loading">Loading Secret Helper…</p>
+  </div>
+  <script>
+    // If the game cannot start, say why instead of leaving a blank screen.
+    (function () {
+      function report(text) {
+        var p = document.getElementById('loading');
+        if (p) p.textContent = 'The game could not start. ' + text;
+      }
+      addEventListener('error', function (e) {
+        report(e.message || 'Could not load ' + ((e.target && e.target.src) || 'a file') + '.');
+      }, true);
+      setTimeout(function () {
+        report('Check the internet connection (the 3D library comes from cdn.jsdelivr.net), then reload.');
+      }, 20000);
+    })();
+  </script>
+  <script type="module" src="./src/main.js?v=f3a5976"></script>
+</body>
+</html>
