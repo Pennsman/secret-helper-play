@@ -1,8 +1,9 @@
 // The in-mission overlay (chores, kids, touch controls, suspicion marks) and the panel that menus appear in.
-import { HEARTS } from '../sim/game.js?v=f3a5976';
-import { badge, clockText } from './menus.js?v=f3a5976';
-import { createGuides } from './guides.js?v=f3a5976';
-import { taskIcon, itemIcon } from './icons.js?v=f3a5976';
+import { HEARTS } from '../sim/game.js?v=3951a31';
+import { badge, clockText } from './menus.js?v=3951a31';
+import { createGuides } from './guides.js?v=3951a31';
+import { taskIcon, itemIcon } from './icons.js?v=3951a31';
+import { createCelebrate } from './celebrate.js?v=3951a31';
 
 const el = (html) => {
   const t = document.createElement('template');
@@ -60,6 +61,22 @@ export function createHud(root, actions) {
   let lastFace = '';
   let playing = null; // the game on screen
   const guides = createGuides($('#guides'));
+  const party = createCelebrate(root);
+  const rows = new Map(); // task id -> its row in the chore list
+  const cheers = new Map(); // task id -> { kind: 'step' | 'task', until } while its row celebrates
+
+  // Where a kid is on the page, and the part of the page the house is shown in.
+  function kidSpot(view, x, z) {
+    const field = $('#field').getBoundingClientRect();
+    const p = view.toScreen(x, 0.9, z);
+    const inside = p.visible && p.x > 0 && p.y > 0 && p.x < field.width && p.y < field.height;
+    return { x: field.left + (inside ? p.x : field.width / 2), y: field.top + (inside ? p.y : field.height / 2), field };
+  }
+  function cheerRow(id, kind, ms) {
+    const li = rows.get(id);
+    if (li) { li.classList.remove('cheer', 'bump'); void li.offsetWidth; }
+    cheers.set(id, { kind, until: performance.now() + ms });
+  }
 
   // Tell the page how much room the controls take, so the 3D view can sit between them.
   const measure = new ResizeObserver(() => {
@@ -148,10 +165,29 @@ export function createHud(root, actions) {
       screen.hidden = false;
       screen.scrollTop = top;
     },
-    leaveMission() { play.hidden = true; },
+    leaveMission() { play.hidden = true; party.clear(); },
+    party,
+    // One part of a chore done (a pile swept, one thing delivered): a little sparkle.
+    step(e, view) {
+      const at = kidSpot(view, e.x, e.z);
+      party.burst(at.x, at.y, { count: 12, power: 130, size: 6, life: 0.75, clip: at.field });
+      if (e.id) cheerRow(e.id, 'step', 500);
+    },
+    // A whole chore done: a burst, its name floating up, a glow, and its row ticked off.
+    chore(e, game, view) {
+      const task = game.tasks.find((t) => t.id === e.id);
+      const at = kidSpot(view, e.x, e.z);
+      party.burst(at.x, at.y, { count: 30, power: 240, shapes: ['star', 'star', 'paper', 'dot'], size: 9, life: 1.1, clip: at.field });
+      party.twinkle(at.field, 10);
+      party.flash();
+      if (task) party.pop(at.x, at.y - 30, `+ ${task.def.short} ✔`, $('#field'));
+      cheerRow(e.id, 'task', 1100);
+    },
     begin(game) {
       screen.hidden = true;
       play.hidden = false;
+      party.clear();
+      cheers.clear();
       lastChores = '';
       lastFace = '';
       guides.clear();
@@ -184,19 +220,41 @@ export function createHud(root, actions) {
       $('#time').classList.toggle('waiting', !game.started);
       $('#hearts').innerHTML = `${'❤'.repeat(game.hearts)}<s>${'❤'.repeat(HEARTS - game.hearts)}</s>`;
 
-      const chores = game.tasks.map((t) => {
+      // Rows are kept and patched one by one, so a cheer on one row is not cut short when
+      // another row's numbers change.
+      const ids = `${game.escaping ? 'out|' : ''}${game.tasks.map((t) => t.id).join(',')}`;
+      if (ids !== lastChores) {
+        lastChores = ids;
+        rows.clear();
+        $('#chores').innerHTML = (game.escaping ? '<li class="escape"><span></span></li>' : '') + game.tasks.map((t) => `<li data-task="${t.id}"></li>`).join('');
+        for (const li of $('#chores').querySelectorAll('li[data-task]')) rows.set(li.dataset.task, li);
+      }
+      const now = performance.now();
+      for (const t of game.tasks) {
+        const li = rows.get(t.id);
         const warm = game.items.find((i) => i.task === t && i.warmLeft !== null && !i.placed);
         let extra = '';
         if (!t.done && t.def.type === 'work' && t.progress > 0) extra = ` ${Math.floor(t.progress * 100)}%`;
         if (!t.done && t.total > 1) extra = ` ${t.delivered}/${t.total}`;
         if (warm) extra = ` <mark>${Math.ceil(warm.warmLeft)}s</mark>`;
         const later = !t.done && game.waitingOn(t);
-        const picked = game.picked === t.id && !t.done ? ' picked' : '';
-        return `<li data-task="${t.id}" class="${t.done ? 'done' : later ? 'later' : ''}${picked}"><span>${t.done ? '✔' : later ? '⏳' : taskIcon(t.def)} ${t.def.short}${extra}</span>${needs(t, game)}</li>`;
-      }).join('');
-      const out = game.kids.filter(game.isOut).length;
-      const list = game.escaping ? `<li class="escape"><span>➜ Everyone out ${out}/${game.kids.length}</span></li>${chores}` : chores;
-      if (list !== lastChores) { $('#chores').innerHTML = list; lastChores = list; }
+        const html = t.done ? `<i class="tick">✔</i><span>${t.def.short}</span>${needs(t, game)}`
+          : `<span>${later ? '⏳' : taskIcon(t.def)} ${t.def.short}${extra}</span>${needs(t, game)}`;
+        if (li.dataset.html !== html) { li.innerHTML = html; li.dataset.html = html; }
+        li.classList.toggle('done', t.done);
+        li.classList.toggle('later', !!later);
+        li.classList.toggle('picked', game.picked === t.id && !t.done);
+        const c = cheers.get(t.id);
+        li.classList.toggle('cheer', !!c && c.kind === 'task' && now < c.until);
+        li.classList.toggle('bump', !!c && c.kind === 'step' && now < c.until);
+        if (c && now >= c.until) cheers.delete(t.id);
+      }
+      if (game.escaping) {
+        const out = game.kids.filter(game.isOut).length;
+        const text = `➜ Everyone out ${out}/${game.kids.length}`;
+        const span = $('#chores li.escape span');
+        if (span.textContent !== text) span.textContent = text;
+      }
 
       game.kids.forEach((kid, i) => {
         const b = kidButtons[i];

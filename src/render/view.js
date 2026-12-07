@@ -1,13 +1,13 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=f3a5976';
-import { kidModel, npcModel, itemModel } from './characters.js?v=f3a5976';
-import { materials, label, parchment, NIGHT } from './mat.js?v=f3a5976';
-import { createNight, handLamp } from './night.js?v=f3a5976';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=f3a5976';
-import { heaps, piles } from '../sim/sweep.js?v=f3a5976';
-import { Builder } from './geo.js?v=f3a5976';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=f3a5976';
+import { buildHouse } from './house.js?v=3951a31';
+import { kidModel, npcModel, itemModel } from './characters.js?v=3951a31';
+import { materials, label, parchment, NIGHT } from './mat.js?v=3951a31';
+import { createNight, handLamp } from './night.js?v=3951a31';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=3951a31';
+import { heaps, piles } from '../sim/sweep.js?v=3951a31';
+import { Builder } from './geo.js?v=3951a31';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=3951a31';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;
@@ -726,8 +726,9 @@ export function createView(container) {
 
   function drawCone(n, m) {
     const show = !n.asleep && n.state !== 'eat';
-    m.cone.visible = show;
-    if (!show) return;
+    // At a double take the cone flickers like eyes blinking.
+    m.cone.visible = show && !(n.take && Math.floor(n.take.t * 14) % 2 === 1);
+    if (!m.cone.visible) return;
     const half = (n.def.fov * Math.PI) / 360;
     m.cone.userData.uniforms.uEye.value.set(n.x, n.z);
     const angles = [];
@@ -810,6 +811,7 @@ export function createView(container) {
   }
 
   let chosen = -1;
+  let punch = 1; // the camera's quick push-in when somebody spots a kid
   const held = new THREE.Vector3();
   function update(dt) {
     if (!scene) return;
@@ -819,7 +821,11 @@ export function createView(container) {
 
     // Camera first, so labels and toScreen agree with what is drawn this frame.
     const want = aimCamera();
-    const ease = 1 - Math.exp(-dt * 6);
+    // Somebody has just spotted a kid: the view pushes in 10% for the moment, then eases back.
+    const startled = game.npcs.some((n) => n.take);
+    punch += ((startled ? 0.9 : 1) - punch) * (1 - Math.exp(-dt * (startled ? 16 : 5)));
+    want.wide *= punch;
+    const ease = 1 - Math.exp(-dt * (startled || punch < 0.995 ? 14 : 6));
     focus.lerp(want.goal, ease);
     span += (want.wide - span) * ease;
     frame();
@@ -838,9 +844,9 @@ export function createView(container) {
       m.root.position.copy(pos);
       // In the overview people are drawn a little larger, so they can still be found.
       m.root.scale.setScalar(1 + (grow - 1) * 0.45);
-      m.body.scale.y = (onWall === 'o' ? 0.62 : 1) * (m.hop ? squash : 1);
+      m.body.scale.y = (onWall === 'o' ? 0.62 : k.duck > 0 ? 0.86 : 1) * (m.hop ? squash : 1);
       m.pose({
-        clock, phase: m.phase, moving: k.moving, run: k.dash > 0, jog: !k.sneaking, crouch: k.sneaking || onWall === 'o', air: !!m.hop,
+        clock, phase: m.phase, moving: k.moving, run: k.dash > 0, jog: !k.sneaking, crouch: k.sneaking || onWall === 'o' || k.duck > 0, air: !!m.hop,
         reach: !!(k.working && k.perch), work: !!k.working, carry: k.carried.length > 0,
       });
       m.ring.visible = !k.hidden;

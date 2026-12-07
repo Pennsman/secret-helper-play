@@ -1,8 +1,8 @@
 // The dogs, which move, and the beasts that are carried or stand about: lamb, hen, goat and fish.
 // Everything faces +x.
-import { CELL, rng } from './mat.js?v=f3a5976';
-import { shade } from './geo.js?v=f3a5976';
-import { figure, tube, mix } from './rig.js?v=f3a5976';
+import { CELL, rng } from './mat.js?v=3951a31';
+import { shade } from './geo.js?v=3951a31';
+import { figure, tube, mix } from './rig.js?v=3951a31';
 
 const UP = [0, 1, 0];
 

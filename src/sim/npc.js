@@ -1,5 +1,6 @@
 // The people (and dog): routines, sight, hearing and suspicion. Pure logic.
-import { live, placeAt } from './life.js?v=f3a5976';
+import { live, placeAt } from './life.js?v=3951a31';
+import { patience } from './search.js?v=3951a31';
 
 const TAU = Math.PI * 2;
 export const angleDiff = (a, b) => ((((a - b) % TAU) + TAU * 1.5) % TAU) - Math.PI;
@@ -10,7 +11,12 @@ export function createNpc(id, def) {
     id, def,
     x: first.x + 0.5, z: first.z + 0.5, dir: (first.face * Math.PI) / 180,
     stop: 0, waited: 0, path: null, pathAge: 0,
-    state: 'routine', // routine | look | investigate | search | eat | relight | lampcheck
+    state: 'routine', // routine | look | investigate | search | hunt | eat | relight | lampcheck
+    take: null, // a double take at a first sighting: {t, x, z}
+    committed: false, // looked twice and still sees the kid: now closing in
+    more: [], // further spots to look at after this one
+    plan: [], // a hunt's spots, each {x, z} or {x, z, hide}
+    peek: null, // a hiding place they have just walked up to
     timer: 0, goal: null,
     suspicion: 0, unseen: 9, seeing: null, knownHide: null,
     asleep: !!def.nap, napTimer: def.nap ? def.nap.sleep : 0,
@@ -123,6 +129,37 @@ export function carries(grid, x, z, tx, tz, reach) {
   return d <= reach && d <= reach - grid.wallsBetween(x, z, tx, tz) * WALL_MUFFLE;
 }
 
+export const TAKE_TIME = 0.75; // the double take: eyes blinking, cone fixed on the place they saw movement
+
+// A first glimpse of a kid: stop, snap round to where they are, blink. No suspicion yet.
+export function beginTake(n, kid) {
+  n.take = { t: TAKE_TIME, x: kid.x, z: kid.z };
+  n.committed = false;
+  n.path = null;
+  n.suspicion = Math.max(n.suspicion, 0.23);
+}
+
+// The blink is over: still in the cone means sure (a dog goes straight to the chase), gone means
+// they go to look where it was.
+function endTake(n) {
+  const { x, z } = n.take;
+  n.take = null;
+  if (n.seeing) {
+    n.committed = true;
+    n.goal = { x: n.seeing.x, z: n.seeing.z };
+    if (n.def.kind === 'dog') n.suspicion = 1;
+    else {
+      n.suspicion = Math.max(n.suspicion, 0.3);
+      n.state = 'investigate';
+      n.timer = 10;
+    }
+  } else {
+    n.suspicion = Math.max(n.suspicion, 0.4);
+    startLooking(n, x, z);
+    n.pause = 0.2;
+  }
+}
+
 function startLooking(n, x, z) {
   // Already on the way somewhere: change course without stopping to wonder again.
   if (n.state !== 'investigate') n.pause = n.def.kind === 'dog' ? 0.25 : 0.55;
@@ -194,7 +231,10 @@ export function updateNpc(n, grid, dt) {
   if (!n.listening) n.listen = Math.max(0, n.listen - dt * 0.4);
   n.listening = false;
   if (n.state !== 'routine' || n.asleep) n.act = null;
-  if (n.unseen > 1.2) n.suspicion = Math.max(0, n.suspicion - dt * 0.16);
+  // Somebody who has looked twice stays wary through the whole search that follows.
+  const wary = n.state === 'investigate' || n.state === 'search' || n.state === 'hunt';
+  if (n.unseen > 1.2 && (!wary || n.unseen > 4)) n.suspicion = Math.max(0, n.suspicion - dt * (wary ? 0.08 : 0.16));
+  if (n.unseen > 6) n.committed = false;
 
   if (n.def.nap && n.state === 'routine') {
     n.napTimer -= dt;
@@ -205,15 +245,24 @@ export function updateNpc(n, grid, dt) {
       n.napTimer = n.asleep ? n.def.nap.sleep : n.def.nap.wake;
     }
   }
-  if (n.asleep) return;
+  if (n.asleep) { n.take = null; return; }
+
+  if (n.take) {
+    turnTo(n, Math.atan2(n.take.z - n.z, n.take.x - n.x), dt, 20);
+    n.take.t -= dt;
+    if (n.take.t <= 0) endTake(n);
+    return;
+  }
 
   if (n.seeing && n.suspicion > 0.22) {
     // Eyes follow the kid; past halfway they come over for a closer look.
     const k = n.seeing;
     n.goal = { x: k.x, z: k.z };
-    if (n.suspicion > 0.55) {
+    if (n.suspicion > 0.55 || n.committed) {
       n.state = 'investigate';
       n.timer = 10;
+      n.more = [];
+      n.pause = 0;
     } else {
       turnTo(n, Math.atan2(k.z - n.z, k.x - n.x), dt, 3);
       return;
@@ -272,13 +321,33 @@ export function updateNpc(n, grid, dt) {
     const arrived = walk(n, grid, target.x, target.z, speed * (n.def.kind === 'dog' ? 1.6 : 1.25), dt);
     if (arrived || n.timer <= 0) {
       n.state = 'search';
-      n.timer = 3.2;
-      n.baseDir = Math.atan2(target.z - n.z, target.x - n.x);
+      n.span = 3.2 * patience(n);
+      n.timer = n.span;
+      // Looking outward from the crowd, so that searchers cover different ground.
+      n.baseDir = n.fanOut ?? Math.atan2(target.z - n.z, target.x - n.x);
     }
   } else if (n.state === 'search') {
     n.timer -= dt;
-    turnTo(n, n.baseDir + Math.sin((3.2 - n.timer) * 2.1) * 1.5, dt, 3.5);
-    if (n.timer <= 0) { n.state = 'routine'; n.knownHide = null; n.waited = 0; }
+    turnTo(n, n.baseDir + Math.sin((n.span - n.timer) * 2.1) * 1.5, dt, 3.5);
+    if (n.timer <= 0) {
+      // More ground to cover: move on to the next spot rather than stay in a huddle.
+      const next = n.more.shift();
+      if (next) { n.goal = next; n.state = 'investigate'; n.timer = 8; n.path = null; n.pause = 0; n.fanOut = null; }
+      else { n.state = 'routine'; n.knownHide = null; n.waited = 0; n.fanOut = null; n.committed = false; }
+    }
+  } else if (n.state === 'hunt') {
+    // Sure that a child is about: go round the open ground, and (for a guard) look into the hiding places.
+    n.huntTime -= dt;
+    const stop = n.plan[0];
+    if (!stop || n.huntTime <= 0) { n.state = 'routine'; n.plan = []; n.committed = false; n.waited = 0; return; }
+    if (n.looking > 0) {
+      n.looking -= dt;
+      turnTo(n, n.baseDir + Math.sin(n.looking * 2.6) * 1.6, dt, 4);
+      if (n.looking <= 0) n.plan.shift();
+    } else if (walk(n, grid, stop.x, stop.z, speed * 1.2, dt)) {
+      if (stop.hide) { n.peek = stop.hide; n.plan.shift(); } // game.js finds whoever is inside
+      else { n.looking = 1.3 * patience(n); n.baseDir = n.dir; }
+    }
   } else {
     if (n.def.lighter) {
       // The lamplighter goes to a lamp he can see is out, or one someone has called out to him.

@@ -1,15 +1,15 @@
 // The game's sound, all synthesised, so there are no audio files: effects, the voices of
 // animals, the air of each place and unhurried music.
-import { createSynth } from './synth.js?v=f3a5976';
-import { createMusic } from './music.js?v=f3a5976';
+import { createSynth } from './synth.js?v=3951a31';
+import { createMusic } from './music.js?v=3951a31';
 
 const SAVE = 'secrethelper.audio';
 const MUSIC = 0.7; // how loud music sits beneath the effects
 // How much each effect is lifted so that it is heard over the music.
 export const LOUD = {
-  step: 7, tread: 10, huh: 8, bark: 3.2, bleat: 4, cluck: 4, meow: 4, creak: 6, work: 3.2, sweep: 2.5, pick: 3, drop: 3,
+  step: 7, tread: 10, huh: 8, question: 8, bark: 3.2, bleat: 4, cluck: 4, meow: 4, creak: 6, work: 3.2, sweep: 2.5, pick: 3, drop: 3,
   hide: 3, switch: 2, no: 1.8, unlock: 1.5, snuff: 4, gate: 1.5, pebble: 2.5, fig: 3, dash: 3, rattle: 2.5, clack: 1.6,
-  birds: 2, crickets: 1.8, lap: 2, done: 0.7,
+  birds: 2, crickets: 1.8, lap: 2, done: 0.8, 'step-done': 1.6, star: 1.4,
 };
 const AIR = { morning: 'birds', noon: 'birds', evening: 'crickets', night: 'crickets' };
 
@@ -36,6 +36,13 @@ export function effects(synth) {
     hiss(0.04, { freq: freq * 5, volume: volume * 0.5, delay });
   };
   const strum = (notes, gap, volume = 0.2) => notes.forEach((f, i) => pluck(f, { delay: i * gap, volume, length: 0.9, out: sfx }));
+  // Tiny high glints, one after another.
+  const sparkle = (delay, n) => {
+    for (let i = 0; i < n; i++) {
+      const f = 3000 + Math.random() * 2500;
+      tone(f, 0.08, { volume: 0.012, delay: delay + i * 0.05, to: f * 1.1 });
+    }
+  };
   // A voice: a buzzing throat shaped by the mouth.
   const voice = (freq, to, length, mouth, volume, delay = 0, pan = 0) => {
     tone(freq, length, { type: 'sawtooth', volume, to, delay, attack: 0.025, through: synth.filter('bandpass', mouth, 3.5), pan });
@@ -67,9 +74,32 @@ export function effects(synth) {
     no: () => { knock(140, 0.1); knock(110, 0.1, 0.1); },
     unlock: () => { tone(900, 0.04, { type: 'square', volume: 0.05 }); tone(1250, 0.06, { type: 'square', volume: 0.05, delay: 0.1 }); knock(260, 0.1, 0.2); },
     // A chore done: a rising run on the oud.
-    done: () => { strum([293.7, 370, 440, 587.3], 0.085); tone(1175, 0.7, { volume: 0.03, delay: 0.34 }); },
+    // A chore done: a quick rising run on the oud, bells on top, and a sprinkle of sparkle.
+    done: () => {
+      strum([293.7, 370, 440, 587.3, 740], 0.065, 0.22);
+      [1174.7, 1480, 1760].forEach((f, i) => tone(f, 0.9, { volume: 0.028, delay: 0.3 + i * 0.07 }));
+      tone(2349.3, 0.6, { type: 'triangle', volume: 0.012, delay: 0.44 });
+      sparkle(0.5, 6);
+    },
+    // One step of a chore: a short bright ding.
+    'step-done': () => {
+      tone(1318.5, 0.22, { volume: 0.06 });
+      tone(1975.5, 0.35, { volume: 0.045, delay: 0.06 });
+      tone(3951, 0.12, { volume: 0.01, delay: 0.06 });
+      hiss(0.1, { freq: 7000, volume: 0.015, delay: 0.05 });
+    },
+    // A star on the result screen, each one higher. e.n: which star.
+    star: (e) => {
+      const f = [880, 1108.7, 1318.5][e.n] || 1318.5;
+      pluck(f, { volume: 0.22, length: 0.8, out: sfx });
+      tone(f * 2, 0.6, { volume: 0.03 });
+      tone(f * 3, 0.3, { volume: 0.012, delay: 0.02 });
+      sparkle(0.05, 3);
+    },
     // "Hm?"
     huh: () => voice(150, 235, 0.32, 650, 0.2),
+    // "Huh?!": a quick questioning rise from low to high.
+    question: () => { voice(170, 520, 0.26, 900, 0.22); tone(340, 0.24, { type: 'triangle', to: 1040, volume: 0.05, attack: 0.02 }); },
     caught: () => { strum([311.1, 293.7, 233.1, 146.8], 0.17, 0.28); voice(220, 330, 0.28, 900, 0.18); },
     creak: () => tone(150 * wobble(), 0.3, { type: 'sawtooth', volume: 0.16, to: 230, attack: 0.05, through: synth.filter('bandpass', 900, 6) }),
     snuff: () => hiss(0.4, { freq: 3500, to: 600, volume: 0.07, q: 0.4, attack: 0.02 }),
@@ -88,7 +118,14 @@ export function effects(synth) {
     clack: () => [0, 0.07, 0.14].forEach((d) => knock(620, 0.11, d)),
     // A soft footfall of someone nearby.
     tread: (e) => hiss(0.06, { freq: 380, type: 'lowpass', volume: 0.13 * e.gain, pan: e.pan }),
-    win: () => { strum([293.7, 370, 440, 587.3, 740, 880], 0.13, 0.26); [587.3, 880].forEach((f) => tone(f, 1.8, { volume: 0.035, delay: 0.8, attack: 0.2 })); },
+    // The mission won: a run up the oud, a bright chord struck twice over a swelling horn, bells, sparkle.
+    win: () => {
+      strum([293.7, 370, 440, 587.3, 740, 880, 1174.7], 0.09, 0.26);
+      [0.72, 1.02].forEach((d) => [587.3, 740, 880, 1174.7].forEach((f, i) => pluck(f, { delay: d + i * 0.018, volume: 0.2, length: 1.3, out: sfx })));
+      [293.7, 440, 587.3].forEach((f) => tone(f, 1.9, { type: 'triangle', volume: 0.03, delay: 0.72, attack: 0.15 }));
+      [1174.7, 1760].forEach((f) => tone(f, 1.6, { volume: 0.025, delay: 1.02, attack: 0.05 }));
+      sparkle(1.1, 12);
+    },
     lose: () => strum([293.7, 233.1, 196, 155.6, 146.8], 0.26, 0.24),
     birds: (e) => {
       const base = 2400 + Math.random() * 1600;

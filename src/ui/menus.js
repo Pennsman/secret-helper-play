@@ -1,8 +1,8 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=f3a5976';
-import { CAMPAIGN } from '../levels/index.js?v=f3a5976';
-import * as rules from '../sim/campaign.js?v=f3a5976';
-import { parFor } from '../sim/game.js?v=f3a5976';
+import { KIDS } from '../sim/kids.js?v=3951a31';
+import { CAMPAIGN } from '../levels/index.js?v=3951a31';
+import * as rules from '../sim/campaign.js?v=3951a31';
+import { parFor } from '../sim/game.js?v=3951a31';
 
 export const kidDef = (id) => KIDS.find((k) => k.id === id);
 export const badge = (id) => `<i class="who" style="background:${kidDef(id).color}" title="${kidDef(id).name}">${kidDef(id).name[0]}</i>`;
@@ -183,7 +183,7 @@ export function result(game, news, next, locked = false) {
       <div class="row center">${button('restart', null, 'Try again', 'primary')}${button('leave', null, 'Back')}</div>`;
   }
   const { par } = game;
-  return `<h1>All done, and nobody knows!</h1><p class="stars">${'★'.repeat(o.stars)}${'☆'.repeat(3 - o.stars)}</p>
+  return `<h1>All done, and nobody knows!</h1><p class="stars">${[0, 1, 2].map((i) => `<span class="${i < o.stars ? 'got' : 'miss'}" style="--i:${i}">${i < o.stars ? '★' : '☆'}</span>`).join('')}</p>
     <p>★ Chores done, everyone out<br>${game.caughtCount === 0 ? '★' : '☆'} Never caught (${game.caughtCount} ${game.caughtCount === 1 ? 'time' : 'times'})<br>${o.time <= par ? '★' : '☆'} Under ${clockText(par)} (you took ${clockText(o.time)})</p>
     ${news.length ? `<ul class="news">${news.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
     <p class="verse">“Thy Father which seeth in secret shall reward thee.” <span>Matthew 6:4</span></p>

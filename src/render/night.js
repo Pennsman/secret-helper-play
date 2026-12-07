@@ -2,8 +2,8 @@
 // picture of the floor, using the same rays as the rules (a pool stops at whatever blocks sight),
 // and every painted surface warms itself from that picture (see mat.js).
 import * as THREE from 'three';
-import { CELL, NIGHT, NO_LIGHT, materials } from './mat.js?v=f3a5976';
-import { Builder } from './geo.js?v=f3a5976';
+import { CELL, NIGHT, NO_LIGHT, materials } from './mat.js?v=3951a31';
+import { Builder } from './geo.js?v=3951a31';
 
 const PX = 12; // pixels of the light picture to a tile
 const RAYS = 72;

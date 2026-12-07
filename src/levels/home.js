@@ -1,5 +1,5 @@
 // Imma's house in Antioch: the first map, and the model for every other one (see docs/LEVELS.md).
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=f3a5976';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=3951a31';
 
 export const HOME_MAP = {
   theme: 'house',

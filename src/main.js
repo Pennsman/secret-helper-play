@@ -1,12 +1,12 @@
 // Wires input, the simulation, the 3D view, the menus and the saved stars together.
-import { createGame } from './sim/game.js?v=f3a5976';
-import { CAMPAIGN } from './levels/index.js?v=f3a5976';
-import { resolve, inDemo } from './sim/campaign.js?v=f3a5976';
-import { createView } from './render/view.js?v=f3a5976';
-import { createHud } from './ui/hud.js?v=f3a5976';
-import { createAudio } from './ui/audio.js?v=f3a5976';
-import * as menus from './ui/menus.js?v=f3a5976';
-import * as purchase from './ui/purchase.js?v=f3a5976';
+import { createGame } from './sim/game.js?v=3951a31';
+import { CAMPAIGN } from './levels/index.js?v=3951a31';
+import { resolve, inDemo } from './sim/campaign.js?v=3951a31';
+import { createView } from './render/view.js?v=3951a31';
+import { createHud } from './ui/hud.js?v=3951a31';
+import { createAudio } from './ui/audio.js?v=3951a31';
+import * as menus from './ui/menus.js?v=3951a31';
+import * as purchase from './ui/purchase.js?v=3951a31';
 
 const SAVE = 'secrethelper.save.v2';
 const OLD_SAVE = 'secretkeepers.save.v2'; // from before the game was renamed
@@ -21,6 +21,9 @@ let townIndex = 0;
 let placeId = null;
 let confirmReset = false;
 let gateAnswer = 0; // the right answer to the grown-up question
+const PARTY = 2.6; // seconds of confetti when a mission is won
+let partyTimer = 0;
+let showResult = null; // while the win party plays: shows the result screen at once
 const locked = (id) => !purchase.owned() && !inDemo(CAMPAIGN, id); // a mission past the free demo
 
 function load() {
@@ -32,6 +35,7 @@ function save() {
 
 // Leave any mission and show a menu.
 function menu(html, options = {}) {
+  endParty();
   mode = 'menu';
   view.settings.overview = true;
   audio.mood('menu');
@@ -97,6 +101,7 @@ const actions = {
   start(id) {
     if (locked(id)) return actions.unlock();
     missionId = id;
+    endParty();
     game = createGame(resolve(CAMPAIGN, id));
     view.settings.overview = false;
     view.load(game);
@@ -132,6 +137,25 @@ const hud = createHud(document.getElementById('ui'), actions);
 view.load(game);
 actions.home();
 
+// The win party before the result screen: a few seconds, or until a tap or key skips it.
+function endParty() {
+  clearTimeout(partyTimer);
+  partyTimer = 0;
+  showResult = null;
+  hud.party.clear();
+}
+// The result's stars pop in one at a time, each with a note and a sparkle.
+function popStars(count) {
+  for (let i = 0; i < count; i++) {
+    setTimeout(() => {
+      if (mode !== 'over') return;
+      audio.play({ name: 'star', n: i });
+      const s = document.querySelectorAll('#screen .stars span')[i]?.getBoundingClientRect();
+      if (s) hud.party.burst(s.left + s.width / 2, s.top + s.height / 2, { count: 14, power: 170, size: 7, life: 0.8 });
+    }, 280 + i * 420);
+  }
+}
+
 function finished() {
   mode = 'over';
   const news = [];
@@ -148,12 +172,26 @@ function finished() {
   hud.release();
   audio.play({ name: game.over.won ? 'win' : 'lose' });
   // The last demo mission leads to the sales page instead of the next mission.
-  hud.screen(menus.result(game, news, next, !!next && locked(next)));
+  const html = menus.result(game, news, next, !!next && locked(next));
+  if (!game.over.won) { hud.screen(html); return; }
+  const won = game;
+  const show = () => {
+    if (game !== won || mode !== 'over' || !showResult) return;
+    clearTimeout(partyTimer);
+    showResult = null;
+    hud.party.endWin();
+    hud.screen(html);
+    popStars(won.over.stars);
+  };
+  showResult = show;
+  hud.party.win(PARTY, show);
+  partyTimer = setTimeout(show, PARTY * 1000);
 }
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   audio.wake();
+  if (showResult && !e.repeat) { e.preventDefault(); showResult(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play' || mode === 'pause') actions.help(); return; }
   if (mode !== 'play') return;
   if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -236,6 +274,8 @@ function drainEvents() {
     if (e.type === 'noise') view.noise(e);
     else if (e.type === 'sound') audio.play(e, game.active());
     else if (e.type === 'toast') hud.toast(e.text);
+    else if (e.type === 'step') { hud.step(e, view); audio.play({ name: 'step-done' }); }
+    else if (e.type === 'task') hud.chore(e, game, view);
     else if (e.type === 'caught') { mode = 'caught'; hud.release(); hud.screen(menus.caught(e)); }
     else if (e.type === 'over') finished();
   }

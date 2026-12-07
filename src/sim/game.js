@@ -1,8 +1,9 @@
 // One mission: kids, chores, carrying, hiding, abilities and getting caught. Pure logic.
-import { KIDS } from './kids.js?v=f3a5976';
-import { createGrid } from './grid.js?v=f3a5976';
-import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=f3a5976';
-import { createNpc, updateNpc, visibility, noticeRate, hear, listen, STEP_REACH } from './npc.js?v=f3a5976';
+import { KIDS } from './kids.js?v=3951a31';
+import { createGrid } from './grid.js?v=3951a31';
+import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=3951a31';
+import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=3951a31';
+import { spread, patience, isGuard } from './search.js?v=3951a31';
 
 export const HEARTS = 3;
 const REACH = 1.45;
@@ -45,7 +46,7 @@ export function createGame(level, { kids: roster } = {}) {
     ...centre({ x: map.start[i][0], z: map.start[i][1] }),
     start: map.start[i],
     id: def.id, def, dir: -Math.PI / 2, active: false, moving: false, sneaking: false,
-    working: false, sweeping: null, stroke: null, lifting: false, perch: null, hidden: null, exit: null, carried: [], cooldown: 0, dash: 0, stepTimer: 0,
+    working: false, sweeping: null, stroke: null, lifting: false, perch: null, hidden: null, exit: null, carried: [], cooldown: 0, dash: 0, stepTimer: 0, duck: 0,
   }));
   kids[0].active = true;
 
@@ -94,8 +95,48 @@ export function createGame(level, { kids: roster } = {}) {
       if (n === source) continue;
       if (hear(n, grid, { x, z, radius, kind }) && n.def.kind === 'dog' && !n.asleep) roused.push(n);
     }
+    // Everyone coming to look at the same spot fans out round it instead of clumping.
+    const coming = state.npcs.filter((m) => m !== source && m.def.kind !== 'dog' && m.state === 'investigate' && !m.take && !m.committed
+      && m.goal && m.goal.x === x && m.goal.z === z);
+    if (coming.length > 1) fanOut({ x, z }, coming);
     // A dog that hears a child raises the alarm. (A meow is only curious, and dogs do not set each other off.)
     if (kind !== 'bark' && kind !== 'meow') for (const dog of roused) bark(dog, x, z);
+  }
+
+  // Send each of these people to a different bit of ground around a spot, the nearest to the spot itself.
+  function fanOut(spot, group) {
+    const order = [...group].sort((a, b) => dist(a, spot) - dist(b, spot));
+    const plans = spread(grid, spot, order, { radius: 7, rounds: 2, taken: [spot] });
+    order.forEach((m, i) => {
+      const own = plans.get(m) || [];
+      const first = i === 0 ? spot : own.shift();
+      if (!first) return;
+      m.goal = { x: first.x, z: first.z };
+      m.more = own;
+      m.fanOut = i === 0 ? null : Math.atan2(first.z - spot.z, first.x - spot.x);
+      m.path = null;
+    });
+  }
+
+  // Sure of a child: the one who called out and everyone near them go round the open ground,
+  // and a guard looks into hiding places too.
+  function startHunt(finder, spot) {
+    const hunters = state.npcs.filter((m) => m.def.kind !== 'dog' && !m.asleep && m.state !== 'eat' && (m === finder || dist(m, spot) < 12));
+    const plans = spread(grid, spot, hunters, { radius: 11, rounds: 3 });
+    const places = state.hides.filter((h) => dist(centre(h), spot) < 14).sort((a, b) => dist(centre(a), spot) - dist(centre(b), spot));
+    hunters.forEach((m, i) => {
+      const plan = plans.get(m) || [];
+      if (isGuard(m)) {
+        // Each guard takes their own share of the hiding places, nearest first.
+        const mine = places.filter((_, j) => j % Math.max(1, hunters.filter(isGuard).length) === hunters.filter(isGuard).indexOf(m));
+        for (const h of mine.slice(0, 5)) plan.push({ ...centre({ x: h.x + ((h.w || 1) - 1) / 2, z: h.z + ((h.d || 1) - 1) / 2 }), hide: h });
+      }
+      Object.assign(m, {
+        state: 'hunt', plan, huntTime: (11 + plan.length * 3) * patience(m), looking: 0, path: null, pause: 0.4,
+        suspicion: 0.3, seeing: null, committed: true, take: null, more: [], knownHide: null, peek: null, unseen: 9,
+      });
+    });
+    return hunters;
   }
 
   function bark(dog, x, z) {
@@ -253,6 +294,7 @@ export function createGame(level, { kids: roster } = {}) {
   function finish(task) {
     task.done = true;
     emit('sound', { name: 'done' });
+    emit('task', { id: task.id, x: active().x, z: active().z }); // for the celebration
     toast(`Done in secret: ${task.def.name}`);
     // Some chores shake something loose, or lift the bar on a door.
     const fallen = items.filter((it) => it.waiting && it.from === task.id);
@@ -374,6 +416,7 @@ export function createGame(level, { kids: roster } = {}) {
     item.z = dest.z;
     item.task.delivered++;
     emit('sound', { name: 'drop' });
+    if (item.task.delivered < item.task.total) emit('step', { id: item.task.id, x: k.x, z: k.z });
     if (item.task.delivered === item.task.total) finish(item.task);
   }
 
@@ -424,6 +467,7 @@ export function createGame(level, { kids: roster } = {}) {
   };
 
   function caught(n, k) {
+    const spot = { x: k.x, z: k.z };
     state.caughtCount++;
     state.hearts--;
     state.grace = 2.5;
@@ -438,8 +482,9 @@ export function createGame(level, { kids: roster } = {}) {
     k.lifting = false;
     Object.assign(k, centre({ x: k.start[0], z: k.start[1] }), { moving: false, working: false, sweeping: null, stroke: null, sneaking: false, dash: 0 });
     for (const other of state.npcs) {
-      Object.assign(other, { suspicion: 0, seeing: null, knownHide: null, state: 'routine', path: null, pause: 0, listen: 0, stirred: 0, heard: 0, waited: 0 });
+      Object.assign(other, { suspicion: 0, seeing: null, knownHide: null, state: 'routine', path: null, pause: 0, listen: 0, stirred: 0, heard: 0, waited: 0, take: null, committed: false, more: [], peek: null });
     }
+    startHunt(n, spot);
     if (state.hearts <= 0) { state.over = { won: false, time: state.time }; emit('over'); }
   }
 
@@ -549,6 +594,7 @@ export function createGame(level, { kids: roster } = {}) {
           const left = heaps(sweep.sweep).length;
           toast(step === 'stage' ? 'Good. Now sweep the pile onward.' : `${stroke.out ? 'Out it goes!' : 'Into the pile!'} ${left} more to sweep.`);
           emit('sound', { name: 'drop' });
+          emit('step', { id: sweep.id, x: k.x, z: k.z });
         }
         if (step) k.sweeping = k.stroke = null;
         k.sweepNoise = (k.sweepNoise || 0) - dt;
@@ -644,11 +690,22 @@ export function createGame(level, { kids: roster } = {}) {
       }
       n.seeing = best;
       if (best) {
+        // A first glimpse is a double take: they freeze and blink, the child ducks, and only then
+        // does suspicion start to rise.
+        if (!n.take && !n.committed && n.state !== 'hunt' && n.unseen > 0.8) {
+          beginTake(n, best);
+          best.duck = 0.2;
+          emit('spotted', { x: best.x, z: best.z, npc: n.id, dog: n.def.kind === 'dog' });
+          emit('sound', { name: 'question', x: n.x, z: n.z });
+        }
         const before = n.suspicion;
         n.unseen = 0;
-        n.suspicion = Math.min(1, n.suspicion + bestRate * dt);
-        if (before < 0.22 && n.suspicion >= 0.22) emit('sound', { name: 'huh' });
-        if (n.suspicion >= 1) {
+        if (!n.take) {
+          // Having looked twice and still seeing the child, they are sure within about a second.
+          n.suspicion = Math.min(1, n.suspicion + (n.committed ? Math.max(bestRate, 0.8) : bestRate) * dt);
+          if (before < 0.22 && n.suspicion >= 0.22 && !n.committed) emit('sound', { name: 'huh' });
+        }
+        if (n.suspicion >= 1 && !n.take) {
           if (n.def.kind === 'dog') {
             bark(n, best.x, best.z);
           } else {
@@ -656,6 +713,12 @@ export function createGame(level, { kids: roster } = {}) {
             return;
           }
         }
+      }
+      // A guard who has come up to a hiding place looks inside.
+      if (n.peek) {
+        const hider = n.peek.occupant;
+        n.peek = null;
+        if (hider && state.grace <= 0) { caught(n, hider); return; }
       }
       // Walking up to the hiding place they watched you enter.
       const known = n.knownHide;
@@ -673,6 +736,7 @@ export function createGame(level, { kids: roster } = {}) {
     for (const k of kids) {
       k.cooldown = Math.max(0, k.cooldown - dt);
       k.dash = Math.max(0, k.dash - dt);
+      k.duck = Math.max(0, k.duck - dt);
     }
     updateActive(active(), input, dt);
     updateGates();
