@@ -1,8 +1,8 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=3951a31';
-import { CAMPAIGN } from '../levels/index.js?v=3951a31';
-import * as rules from '../sim/campaign.js?v=3951a31';
-import { parFor } from '../sim/game.js?v=3951a31';
+import { KIDS } from '../sim/kids.js?v=e2cfeb4';
+import { CAMPAIGN } from '../levels/index.js?v=e2cfeb4';
+import * as rules from '../sim/campaign.js?v=e2cfeb4';
+import { parFor } from '../sim/game.js?v=e2cfeb4';
 
 export const kidDef = (id) => KIDS.find((k) => k.id === id);
 export const badge = (id) => `<i class="who" style="background:${kidDef(id).color}" title="${kidDef(id).name}">${kidDef(id).name[0]}</i>`;

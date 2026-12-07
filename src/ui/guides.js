@@ -1,8 +1,8 @@
 // Badges over the places that matter, and pointers at the edge of the view for the ones off screen.
 // The badge's shape says what to do there: round with a ring = hold, square = tap to pick up,
 // dashed blue = a drop-off, a ring that empties = something on the clock.
-import { taskIcon, itemIcon } from './icons.js?v=3951a31';
-import { heaps } from '../sim/sweep.js?v=3951a31';
+import { taskIcon, itemIcon } from './icons.js?v=e2cfeb4';
+import { heaps } from '../sim/sweep.js?v=e2cfeb4';
 
 const PING_TIME = 4.5; // seconds the words stay up after picking a chore from the list
 const EDGE = 26;
@@ -53,8 +53,15 @@ export function createGuides(layer) {
           out.push({ key: `i${it.uid}`, x: it.x, z: it.z, y: 1.15, kind: 'tap', icon: itemIcon(it.kind), found, label: words });
         }
         if (!mine.length && !found) continue;
-        const label = mine.length ? `Drop ${mine.length > 1 ? `all ${mine.length}` : mine[0].name} here` : fresh ? `${def.short} goes here` : '';
-        out.push({ key: `d${task.id}`, ...mid(def.dest), y: 1.5, kind: 'drop', icon, live: !!mine.length || fresh, found, label });
+        // Each distinct drop-off gets its own badge (a matching chore has several).
+        const spots = new Map();
+        for (const it of (def.items || [])) { const d = it.dest || def.dest; spots.set(`${d.x},${d.z}`, d); }
+        for (const d of spots.values()) {
+          const here = mine.filter((it) => { const q = game.destOf(it); return q.x === d.x && q.z === d.z; });
+          if (spots.size > 1 && !here.length && !found) continue;
+          const label = here.length ? `Drop ${here.length > 1 ? `all ${here.length}` : here[0].name} here` : fresh ? (spots.size > 1 ? d.name : `${def.short} goes here`) : '';
+          out.push({ key: `d${task.id}.${d.x},${d.z}`, ...mid(d), y: 1.5, kind: 'drop', icon, live: !!here.length || fresh, found, label });
+        }
       }
     }
     // A countdown over whoever carries something on the clock, or over it where it was left.

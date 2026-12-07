@@ -1,13 +1,13 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=3951a31';
-import { kidModel, npcModel, itemModel } from './characters.js?v=3951a31';
-import { materials, label, parchment, NIGHT } from './mat.js?v=3951a31';
-import { createNight, handLamp } from './night.js?v=3951a31';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=3951a31';
-import { heaps, piles } from '../sim/sweep.js?v=3951a31';
-import { Builder } from './geo.js?v=3951a31';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=3951a31';
+import { buildHouse } from './house.js?v=e2cfeb4';
+import { kidModel, npcModel, itemModel } from './characters.js?v=e2cfeb4';
+import { materials, label, parchment, NIGHT } from './mat.js?v=e2cfeb4';
+import { createNight, handLamp } from './night.js?v=e2cfeb4';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=e2cfeb4';
+import { heaps, piles } from '../sim/sweep.js?v=e2cfeb4';
+import { Builder } from './geo.js?v=e2cfeb4';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=e2cfeb4';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;
@@ -522,7 +522,11 @@ export function createView(container) {
     markers = {
       work: game.tasks.flatMap((t) => (t.def.at || []).map((spot) => ({ task: t, spot, m: marker('#ffb800') }))),
       items: game.items.map(() => ({ m: marker('#ffb800') })),
-      dests: game.tasks.filter((t) => t.def.dest).map((t) => ({ task: t, m: marker('#00b4e6') })),
+      dests: game.tasks.filter((t) => t.def.dest).flatMap((t) => {
+        // A chore whose items each have their own drop-off gets a marker for every one.
+        const own = [...new Map((t.def.items || []).filter((it) => it.dest).map((it) => [`${it.dest.x},${it.dest.z}`, it.dest])).values()];
+        return (own.length ? own : [t.def.dest]).map((dest) => ({ task: t, dest, m: marker('#00b4e6') }));
+      }),
       doors: game.doors.map(() => marker('#a44cf0')),
       exit: marker('#3fbf3f'),
     };
@@ -954,10 +958,10 @@ export function createView(container) {
       w.m.gem.position.y = Math.max(1.75, rest + 0.45) + bob;
     }
     for (const d of markers.dests) {
-      const x = d.task.def.dest.x + 0.5;
-      const z = d.task.def.dest.z + 0.5;
+      const x = d.dest.x + 0.5;
+      const z = d.dest.z + 0.5;
       // A drop-off shows while something bound for it is in these arms, or its chore is picked.
-      d.m.visible = !d.task.done && (game.picked === d.task.id || active.carried.some((it) => it.task === d.task));
+      d.m.visible = !d.task.done && (game.picked === d.task.id || active.carried.some((it) => it.task === d.task && game.destOf(it).x === d.dest.x && game.destOf(it).z === d.dest.z));
       d.m.position.set(x, 0, z);
       d.m.halo.position.y = 0.065;
       d.m.gem.position.y = Math.max(1.7, parts.heightAt(x, z) + 0.5) + bob;

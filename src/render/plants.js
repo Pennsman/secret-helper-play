@@ -1,8 +1,8 @@
 // Growing and hanging things that fill a whole tile: thickets that children push through ('"')
 // and trees ('t'). Each kind is one shape drawn many times, so a grove costs few draws.
 import * as THREE from 'three';
-import { CELL, rng, materials, HOLES } from './mat.js?v=3951a31';
-import { Builder, shade } from './geo.js?v=3951a31';
+import { CELL, rng, materials, HOLES } from './mat.js?v=e2cfeb4';
+import { Builder, shade } from './geo.js?v=e2cfeb4';
 
 const HUNG = 1.5; // height of the rod that hanging things swing from, before shortening
 const LOWER = 0.78; // hung things are drawn shorter, so that they hide less of what is behind

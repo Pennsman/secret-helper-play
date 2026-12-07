@@ -1,9 +1,9 @@
 // One mission: kids, chores, carrying, hiding, abilities and getting caught. Pure logic.
-import { KIDS } from './kids.js?v=3951a31';
-import { createGrid } from './grid.js?v=3951a31';
-import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=3951a31';
-import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=3951a31';
-import { spread, patience, isGuard } from './search.js?v=3951a31';
+import { KIDS } from './kids.js?v=e2cfeb4';
+import { createGrid } from './grid.js?v=e2cfeb4';
+import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=e2cfeb4';
+import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=e2cfeb4';
+import { spread, patience, isGuard, raisesAlarm } from './search.js?v=e2cfeb4';
 
 export const HEARTS = 3;
 const REACH = 1.45;
@@ -179,10 +179,18 @@ export function createGame(level, { kids: roster } = {}) {
   state.picked = null; // the chore picked from the list, if any
 
   const touches = (k, p) => grid.canTouch(k.x, k.z, p.x, p.z);
-  const deliverable = (k) => k.carried.filter((it) => {
-    const dest = centre(it.task.def.dest);
+  // Where an item belongs: its own drop-off for a matching chore, else the chore's.
+  const destOf = (it) => it.dest || it.task.def.dest;
+  state.destOf = destOf;
+  const sameSpot = (a, b) => a.x === b.x && a.z === b.z;
+  // An ordered chore takes its items one after another, as listed.
+  const nextInOrder = (task) => items.find((it) => it.task === task && !it.placed);
+  const inTurn = (it) => !it.task.def.ordered || nextInOrder(it.task) === it;
+  const atDest = (k, it) => {
+    const dest = centre(destOf(it));
     return dist(k, dest) <= REACH + 0.2 && touches(k, dest);
-  });
+  };
+  const deliverable = (k) => k.carried.filter((it) => atDest(k, it) && inTurn(it));
 
   // What would the action button do right now? {kind, label, ok, hold, target}
   state.interaction = (k = active()) => {
@@ -212,9 +220,14 @@ export function createGame(level, { kids: roster } = {}) {
     }
     const here = deliverable(k);
     if (here.length) {
-      const place = here[0].task.def.dest.name;
-      const label = here.length > 1 ? `Put all ${here.length} at the ${place}` : `Put the ${here[0].name} at the ${place}`;
+      const place = destOf(here[0]).name;
+      const mine = here.filter((it) => sameSpot(destOf(it), destOf(here[0])));
+      const label = mine.length > 1 ? `Put all ${mine.length} at the ${place}` : `Put the ${here[0].name} at the ${place}`;
       add(0, -1, { kind: 'deliver', target: here[0], ok: true, label });
+    }
+    // Something carried to the right place but too soon: say what comes first.
+    for (const it of k.carried) {
+      if (atDest(k, it) && !inTurn(it)) add(0, -0.5, { kind: 'wait', target: it, ok: false, label: `First: the ${nextInOrder(it.task).name}` });
     }
     for (const lamp of grid.lights) {
       const d = distToRect(k, lamp);
@@ -277,6 +290,7 @@ export function createGame(level, { kids: roster } = {}) {
       let ok = h.fits.includes(k.id) && !h.occupant;
       let label = `Hide in the ${h.name}`;
       if (h.type === 'bed' || h.type === 'lowtable') label = `Hide under the ${h.name}`;
+      if (h.type === 'plinth') label = `Stand as the ${h.name}`;
       if (h.occupant) label = `${h.occupant.def.name} is already hiding here`;
       else if (!ok) label = `${k.def.name} cannot fit in the ${h.name}`;
       if (ok && k.carried.some((it) => it.size !== 'small')) { ok = false; label = 'Too much to carry in there'; }
@@ -368,7 +382,8 @@ export function createGame(level, { kids: roster } = {}) {
       emit('sound', { name: 'pick' });
     } else if (it.kind === 'deliver') {
       const { task } = it.target;
-      for (const item of deliverable(k)) deliver(k, item);
+      const spot = destOf(it.target);
+      for (const item of deliverable(k)) if (sameSpot(destOf(item), spot)) deliver(k, item);
       if (!task.done) toast(`${task.delivered} of ${task.total} delivered`);
     } else if (it.kind === 'drop') {
       state.drop();
@@ -411,8 +426,8 @@ export function createGame(level, { kids: roster } = {}) {
     k.carried.splice(k.carried.indexOf(item), 1);
     item.holder = null;
     item.placed = true;
-    const dest = centre(item.task.def.dest);
-    item.x = dest.x + (item.task.delivered - (item.task.total - 1) / 2) * 0.35;
+    const dest = centre(destOf(item));
+    item.x = dest.x + (item.dest ? 0 : (item.task.delivered - (item.task.total - 1) / 2) * 0.35);
     item.z = dest.z;
     item.task.delivered++;
     emit('sound', { name: 'drop' });
@@ -713,6 +728,13 @@ export function createGame(level, { kids: roster } = {}) {
             return;
           }
         }
+      }
+      // A soldier sure of a child shouts, and everyone within hearing comes running.
+      if (raisesAlarm(n) && n.committed && n.seeing && !n.take && state.time - (n.alarmed ?? -99) > 14) {
+        n.alarmed = state.time;
+        emit('sound', { name: 'shout', x: n.x, z: n.z });
+        makeNoise(n.seeing.x, n.seeing.z, 9, 'bark', n);
+        toast(`${n.def.name} calls out the watch!`);
       }
       // A guard who has come up to a hiding place looks inside.
       if (n.peek) {

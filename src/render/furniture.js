@@ -4,10 +4,10 @@
 // with its front toward +z. It receives p = { b, g, l, theme, r }: the solid builder, the
 // builder for flames and other bright things, and the builder for pools of warm light.
 // It returns the height of the object, so items and markers can sit on top of it.
-import { CELL } from './mat.js?v=3951a31';
-import { shade } from './geo.js?v=3951a31';
-import { SQUARE } from './walls.js?v=3951a31';
-import { goat, fish } from './animals.js?v=3951a31';
+import { CELL } from './mat.js?v=e2cfeb4';
+import { shade } from './geo.js?v=e2cfeb4';
+import { SQUARE } from './walls.js?v=e2cfeb4';
+import { goat, fish } from './animals.js?v=e2cfeb4';
 
 const WOOD = '#a4683a';
 const WOOD_D = '#734625';
@@ -595,6 +595,32 @@ export const FURNITURE = {
     b.cyl(0.035, 0.045, 0.42, marble, 0.2 * s, 1.22, 0.06, { rz: -0.75 });
     return 1.7;
   },
+  // A square altar of cut stone with a bowl of fire.
+  altar(p, w, d) {
+    const { b, theme } = p;
+    const s = Math.min(w, d);
+    b.stand(0.84 * s, 0.14, 0.84 * s, shade(theme.cap, 0.88), 0, 0, 0, rock);
+    b.stand(0.62 * s, 0.5, 0.62 * s, shade(theme.wall, 1.02), 0, 0.14, 0, rock);
+    b.stand(0.78 * s, 0.1, 0.78 * s, theme.cap, 0, 0.64, 0, rock);
+    b.cyl(0.2 * s, 0.14 * s, 0.1, '#6a5a4a', 0, 0.78, 0, { cell: CELL.stone });
+    flame(p, 0, 0.84, 0, 1.2);
+    glowPool(p, 0, 0, 1.8, '#ffb040');
+    return 1.0;
+  },
+  // A bronze tripod brazier of glowing coals.
+  brazier(p) {
+    const { b } = p;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      b.cyl(0.025, 0.03, 0.55, '#4b3a2a', Math.cos(a) * 0.17, 0.27, Math.sin(a) * 0.17, { rz: Math.cos(a) * 0.2, rx: -Math.sin(a) * 0.2 });
+    }
+    b.cyl(0.3, 0.2, 0.16, '#8a6a34', 0, 0.58, 0, { cell: CELL.stone, sides: 14 });
+    b.cyl(0.26, 0.26, 0.03, '#d64a1a', 0, 0.66, 0, { sides: 14 });
+    flame(p, 0, 0.7, 0, 1.4);
+    flame(p, 0.1, 0.68, 0.05, 0.9);
+    glowPool(p, 0, 0, 2.6, '#ff7a1e');
+    return 0.9;
+  },
   nets(p, w, d) {
     const { b, r } = p;
     const W = w - 0.14;
@@ -704,6 +730,18 @@ export const FURNITURE = {
 // ---------------------------------------------------------------------------
 // Hiding places. Same idea, but each is its own mesh so it can wobble.
 export const HIDES = {
+  // A child stands on a plinth as still as stone, arm raised, and is a statue among statues.
+  plinth(p, w, d) {
+    const { b, theme } = p;
+    const marble = '#ece7da';
+    b.stand(0.78, 0.14, 0.78, shade(theme.cap, 0.9), 0, 0, 0, rock);
+    b.stand(0.6, 0.34, 0.6, theme.cap, 0, 0.14, 0, rock);
+    b.cyl(0.17, 0.24, 0.62, marble, 0, 0.78, 0, { cell: CELL.stone });
+    b.block(0.2, 0.5, 0.14, '#d9d2c0', 0.17, 1.0, 0, { rz: -0.9 });
+    b.ball(0.15, marble, 0, 1.28, 0);
+    b.torus(0.13, 0.025, GOLD, 0, 1.36, 0, { rx: Math.PI / 2 - 0.3 });
+    return 1.5;
+  },
   jar(p, w, d) {
     const { b } = p;
     const s = Math.min(w, d);

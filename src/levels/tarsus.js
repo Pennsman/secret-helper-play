@@ -1,6 +1,6 @@
 // Tarsus, the third and last town, in four places that each move differently: the tentmakers' rows of
 // hanging cloth, the dark cave cisterns, the vineyard terraces and the ringed fort of the governor.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=3951a31';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=e2cfeb4';
 
 // Small helpers so the map data stays readable.
 const stop = (x, z, wait, face) => ({ x, z, wait, face });

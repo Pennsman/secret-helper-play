@@ -1,9 +1,9 @@
 // The masonry: cut-away walls of individual blocks, floors, water, doors and the stone
 // footing with arches that the whole level stands on.
 import * as THREE from 'three';
-import { CELL, rng, materials, water } from './mat.js?v=3951a31';
-import { Builder, shade } from './geo.js?v=3951a31';
-import { looseFloor, scatter, floorTrim } from './ground.js?v=3951a31';
+import { CELL, rng, materials, water } from './mat.js?v=e2cfeb4';
+import { Builder, shade } from './geo.js?v=e2cfeb4';
+import { looseFloor, scatter, floorTrim } from './ground.js?v=e2cfeb4';
 
 export const TALL = 2.05; // walls with nothing walkable behind them
 const MID = 1.4; // one step down, beside a tall wall
@@ -57,6 +57,53 @@ export const THEMES = {
     style: 'fine', wall: '#e8dabc', alt: ['#e2d2b0', '#efe3ca', '#dfd0b2'], mortar: '#a08a68', cap: '#fbf2da', flag: '#efe7d6',
     earth: '#cbab7c', plank: '#92542e', wood: '#7e4626', top: 'gold', fittings: ['column', 'banner', 'banner', 'window', 'lamp'],
     flags: [CELL.plain, CELL.stone, CELL.plain, CELL.stone], checker: '#c89c78', trim: 'gold', rich: true, trees: ['cypress', 'fig', 'palm'],
+  },
+  // Paul's roads. Each place is a different stone, a different green, a different light.
+  riverbank: {
+    style: 'rubble', wall: '#b9b296', alt: ['#a7a284', '#c8c1a4', '#9c9a80'], mortar: '#4f4a34', cap: '#c9c7a4', flag: '#cbc4a2',
+    earth: '#8cab5a', plank: '#8f6a40', lift: 0.6, grass: true, under: ',', top: 'moss', fittings: [], clutter: 'meadow', trees: ['cypress', 'olive', 'fig', 'cypress'],
+  },
+  dyeworks: {
+    style: 'plaster', wall: '#d8c2d6', alt: ['#cdb4cc', '#e3d0e0', '#c4aac2'], mortar: '#6a4468', cap: '#9a4a8c', flag: '#d8c4d2', earth: '#c7a9a0', plank: '#9a6a52',
+    top: 'tile', fittings: ['window', 'awning', 'herbs', 'window'], loose: 'shards', trees: ['cypress', 'fig'],
+  },
+  prison: {
+    style: 'ashlar', wall: '#8e939a', alt: ['#7e848c', '#9ca1a8', '#777c85'], mortar: '#2f3238', cap: '#a9adb2', flag: '#9b9da2', earth: '#8c8478', plank: '#6e5a42',
+    top: 'stone', fittings: ['lamp', 'window'], trees: ['cypress'],
+  },
+  marble: {
+    style: 'fine', wall: '#f1eee4', alt: ['#e9e5d8', '#f7f4ec', '#e3dfd2'], mortar: '#b4ad9a', cap: '#fbf9f2', flag: '#eeeadc', earth: '#d9ceb4', plank: '#a9835a', top: 'tile',
+    fittings: ['column', 'column', 'banner', 'window'], flags: [CELL.plain, CELL.stone, CELL.plain, CELL.stone], checker: '#b9c2c8', trees: ['olive', 'cypress', 'olive'],
+  },
+  acropolis: {
+    style: 'ashlar', wall: '#e2dac4', alt: ['#d6cdb4', '#ece5d2', '#cfc6ac'], mortar: '#7f7458', cap: '#f2ecda', flag: '#d9d0b8', earth: '#bfae8c', plank: '#9a7650',
+    lift: 0.8, under: ',', fittings: ['column'], clutter: 'meadow', trees: ['olive', 'olive', 'cypress'],
+  },
+  beach: {
+    style: 'rubble', wall: '#d9c7a0', alt: ['#cdb98f', '#e5d5b0', '#c6b38c'], mortar: '#7b6542', cap: '#ecdfbd', flag: '#ead8aa', earth: '#e4cf9a', plank: '#8a6840', wood: '#7a5a38',
+    lift: 0.7, under: ',', top: 'timber', fittings: ['rags'], loose: 'gravel', clutter: 'straw', trees: ['palm', 'palm', 'olive'], mat: '#a6b060',
+  },
+  cliff: {
+    style: 'cave', wall: '#b9a98a', alt: ['#a89878', '#c8b99a', '#9d8f74'], mortar: '#4e4332', cap: '#cdbf9f', flag: '#c9b88f', earth: '#cdb482', plank: '#8a6840', lift: 0.9, trees: ['cypress', 'olive'],
+  },
+  imperial: {
+    style: 'fine', wall: '#ecd3c0', alt: ['#e4c8b3', '#f2dccb', '#dcbfaa'], mortar: '#8d5c48', cap: '#b83a2c', flag: '#e9d6c2', earth: '#c8a27e', plank: '#8a4a2a', top: 'gold', dado: '#8e2f26',
+    fittings: ['column', 'banner', 'column', 'lamp'], flags: [CELL.mosaic, CELL.plain, CELL.mosaic, CELL.plain], trim: 'gold', rich: true, checker: '#b58b6e', trees: ['cypress', 'cypress', 'palm'],
+  },
+  forum: {
+    style: 'ashlar', wall: '#e6d9bf', alt: ['#dccfb2', '#efe5cd', '#d3c6a8'], mortar: '#8a7552', cap: '#d9c7a3', flag: '#d8ccb0', earth: '#c9b490', plank: '#946238', top: 'tile',
+    fittings: ['column', 'banner', 'column'], flags: [CELL.stone, CELL.flagA, CELL.stone, CELL.flagB], loose: 'shards', trees: ['cypress', 'olive', 'cypress'],
+  },
+  catacomb: {
+    style: 'cave', wall: '#8a7a66', alt: ['#796a58', '#99897a', '#725f50'], mortar: '#2a2018', cap: '#a89887', flag: '#a79678', earth: '#8d7656', plank: '#6a4a2c', fittings: ['lamp'],
+  },
+  roadside: {
+    style: 'rubble', wall: '#cbbd9c', alt: ['#b9ab8c', '#d8cdae', '#b0a488'], mortar: '#5f5238', cap: '#e0d3b0', flag: '#bdb8a6', earth: '#c8ad7a', plank: '#946238',
+    lift: 0.78, under: ',', top: 'stone', fittings: [], clutter: 'meadow', trees: ['cypress', 'cypress', 'olive'],
+  },
+  camp: {
+    style: 'ashlar', wall: '#b1a48a', alt: ['#a19478', '#c0b399', '#9a8f78'], mortar: '#4c4231', cap: '#b83a2c', flag: '#c0b296', earth: '#b79d74', plank: '#8f643c', dado: '#8e2f26',
+    top: 'tile', fittings: ['banner', 'lamp', 'banner'], loose: 'gravel', trees: ['cypress'],
   },
   night: {
     wall: '#b4b0b8', alt: ['#a5a2ae', '#c2bec4', '#9e9ca8'], mortar: '#5c5560', cap: '#d0ccd0', flag: '#c0b8b6', earth: '#ab9880',

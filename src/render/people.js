@@ -2,9 +2,9 @@
 //
 // Proportions are those of a storybook, not a doll: a child is about three and a half heads
 // tall and a grown-up four and a half, with elbows and knees that bend.
-import { rng } from './mat.js?v=3951a31';
-import { shade } from './geo.js?v=3951a31';
-import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=3951a31';
+import { rng } from './mat.js?v=e2cfeb4';
+import { shade } from './geo.js?v=e2cfeb4';
+import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=e2cfeb4';
 
 const GOLD = '#e2ad42';
 const LEATHER = '#7a4524';
@@ -834,7 +834,8 @@ const FOLK = {
       const style = seed % 4;
       const grey = /uncle|steward|scribe/i.test(name);
       const hairColor = grey ? '#6e645a' : pick(HAIR, seed);
-      const guard = /watchman/i.test(name);
+      const soldier = /legionary|centurion|soldier|sentry|praetorian/i.test(name);
+      const guard = /watchman|jailer|warder/i.test(name) || soldier;
       const mantle = pick(MANTLES, seed);
       const t = torso(d, c, { girth: 1.08, belly: /baker|potter/i.test(name) ? 0.025 : 0 });
       arms(d, { sleeve: c, cuff: '#e5cf98', puff: 1.2, bands: guard ? '#5a3418' : null });
@@ -845,7 +846,16 @@ const FOLK = {
         // A watchman: leather straps over the chest and a stout club at the belt.
         for (const side of [-1, 1]) sash(d, t, '#5a3418', { side, wide: 0.022, from: 0.84, to: 0.2 });
         const b = d.part('torso');
-        tube(b, [[0, hip + H * 0.08, -H * 0.13], [-H * 0.05, hip - H * 0.14, -H * 0.155]], [H * 0.018, H * 0.03], '#7a4a24', { sides: 7 });
+        if (soldier) {
+          // A Roman soldier: bronze breastplate, red sash, short sword and an upright spear.
+          loft(d.part('torso', true), slice(t, hip + (neck - hip) * 0.12, neck - H * 0.075, 1.07), '#a9a28e', { sides: 18 });
+          sash(d, t, '#b83a2c', { side: -1, wide: 0.026, from: 0.9, to: 0.15 });
+          tube(b, [[0, hip + H * 0.06, -H * 0.13], [-H * 0.04, hip - H * 0.12, -H * 0.15]], [H * 0.014, H * 0.02], '#cfd2d6', { sides: 6 });
+          tube(b, [[H * 0.02, 0, -H * 0.2], [H * 0.02, H * 1.16, -H * 0.2]], H * 0.012, '#7a4a24', { sides: 6 });
+          b.cone ? b.cone(H * 0.03, H * 0.1, '#cfd2d6', H * 0.02, H * 1.2, -H * 0.2) : b.ball(H * 0.025, '#cfd2d6', H * 0.02, H * 1.19, -H * 0.2, { sides: 7 });
+        } else {
+          tube(b, [[0, hip + H * 0.08, -H * 0.13], [-H * 0.05, hip - H * 0.14, -H * 0.155]], [H * 0.018, H * 0.03], '#7a4a24', { sides: 7 });
+        }
       } else if (/baker|cook|potter|miller/i.test(name)) {
         const a = d.part('skirt', true);
         const from = a.count;
@@ -874,8 +884,10 @@ const FOLK = {
       } else if (style === 1 || guard) {
         hair(d, hairColor, { low: -0.45, line: 0.66, grow: 1.09 });
         if (guard) {
-          loft(k.solid(), k.place([[0.38, 1.02, 1.0, -0.03], [0.74, 0.92, 0.9, -0.05], [1.06, 0.58, 0.58, -0.07], [1.2, 0.04, 0.04, -0.08]]), '#9a6c3a', { sides: 18 });
+          loft(k.solid(), k.place([[0.38, 1.02, 1.0, -0.03], [0.74, 0.92, 0.9, -0.05], [1.06, 0.58, 0.58, -0.07], [1.2, 0.04, 0.04, -0.08]]), soldier ? '#b8893a' : '#9a6c3a', { sides: 18 });
           k.fine().torus(R * 1.02, R * 0.07, '#d8a642', ...k.at(-0.03, 0.4, 0), { rx: Math.PI / 2, sides: 20 });
+          // The crest of a soldier's helmet runs front to back in red horsehair.
+          if (soldier) k.solid().block(R * 1.5, R * 0.34, R * 0.16, '#b83a2c', ...k.at(1.22, 0, 0), { bevel: 0.01 });
         }
       } else if (style === 2) {
         hair(d, hairColor, { low: -0.35, line: 0.74, grow: 1.07 });

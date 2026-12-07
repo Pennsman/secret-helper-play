@@ -1,14 +1,14 @@
 // The game's sound, all synthesised, so there are no audio files: effects, the voices of
 // animals, the air of each place and unhurried music.
-import { createSynth } from './synth.js?v=3951a31';
-import { createMusic } from './music.js?v=3951a31';
+import { createSynth } from './synth.js?v=e2cfeb4';
+import { createMusic } from './music.js?v=e2cfeb4';
 
 const SAVE = 'secrethelper.audio';
 const MUSIC = 0.7; // how loud music sits beneath the effects
 // How much each effect is lifted so that it is heard over the music.
 export const LOUD = {
   step: 7, tread: 10, huh: 8, question: 8, bark: 3.2, bleat: 4, cluck: 4, meow: 4, creak: 6, work: 3.2, sweep: 2.5, pick: 3, drop: 3,
-  hide: 3, switch: 2, no: 1.8, unlock: 1.5, snuff: 4, gate: 1.5, pebble: 2.5, fig: 3, dash: 3, rattle: 2.5, clack: 1.6,
+  hide: 3, shout: 3, switch: 2, no: 1.8, unlock: 1.5, snuff: 4, gate: 1.5, pebble: 2.5, fig: 3, dash: 3, rattle: 2.5, clack: 1.6,
   birds: 2, crickets: 1.8, lap: 2, done: 0.8, 'step-done': 1.6, star: 1.4,
 };
 const AIR = { morning: 'birds', noon: 'birds', evening: 'crickets', night: 'crickets' };
@@ -111,6 +111,8 @@ export function effects(synth) {
       voice(330 * wobble(), 150, 0.13, 800, 0.42 * e.gain, d, e.pan);
       hiss(0.09, { freq: 1000, volume: 0.12 * e.gain, delay: d, pan: e.pan });
     }),
+    // A soldier's horn: two brassy notes, the second a fourth higher.
+    shout: () => { tone(196, 0.42, { type: 'sawtooth', volume: 0.1, to: 205, attack: 0.04, through: synth.filter('lowpass', 1100, 2) }); tone(262, 0.6, { type: 'sawtooth', volume: 0.11, to: 266, attack: 0.04, delay: 0.38, through: synth.filter('lowpass', 1300, 2) }); },
     pebble: () => { tone(1600, 0.04, { volume: 0.05, to: 900 }); knock(700, 0.05, 0.45); },
     fig: () => { tone(260, 0.18, { to: 140, volume: 0.1 }); hiss(0.1, { freq: 400, type: 'lowpass', volume: 0.1, delay: 0.42 }); },
     dash: () => hiss(0.45, { freq: 400, to: 2600, volume: 0.1, q: 0.9, attack: 0.1 }),

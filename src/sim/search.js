@@ -1,7 +1,9 @@
 // How people split up to look for a child: each is sent to a different part of the open ground
 // instead of everyone piling onto the same spot. Pure logic.
 
-export const isGuard = (n) => /watchman/i.test(n.def.name);
+export const isGuard = (n) => /watchman|jailer|warder|legionary|centurion|soldier|sentry|praetorian|\bguard/i.test(n.def.name);
+// Roman soldiers do more than look: the first time one is sure of a child, he calls out the watch.
+export const raisesAlarm = (n) => !!n.def.alarm;
 // Guards are thorough: they look for half as long again.
 export const patience = (n) => (isGuard(n) ? 1.5 : 1);
 
