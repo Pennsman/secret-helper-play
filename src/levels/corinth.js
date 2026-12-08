@@ -1,7 +1,7 @@
 // Corinth: a busy port on two seas, where Paul stayed with the tentmakers Aquila and Priscilla and worked beside them.
 // Kind, practical helping: tents, ships and a courtyard of scrolls. See docs/LEVELS.md.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=5a93771';
-import { stop, person, f, hide, item, lamp, work, plan, warmBread, crawler, heavy, high, mend, mission, hideout } from './kit.js?v=5a93771';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
+import { stop, person, f, hide, item, lamp, work, plan, warmBread, crawler, heavy, high, mend, mission, hideout } from './kit.js?v=148b6ed';
 
 // A. The tentmakers' shop: a front shop, a workroom, a locked store of canvas, and a crawl hole to the east yard.
 let TENT_START;

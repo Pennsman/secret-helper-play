@@ -1,9 +1,9 @@
 // One mission: kids, chores, carrying, hiding, abilities and getting caught. Pure logic.
-import { KIDS } from './kids.js?v=5a93771';
-import { createGrid } from './grid.js?v=5a93771';
-import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=5a93771';
-import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=5a93771';
-import { spread, patience, isGuard, raisesAlarm } from './search.js?v=5a93771';
+import { KIDS } from './kids.js?v=148b6ed';
+import { createGrid } from './grid.js?v=148b6ed';
+import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=148b6ed';
+import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=148b6ed';
+import { spread, patience, isGuard, raisesAlarm } from './search.js?v=148b6ed';
 
 export const HEARTS = 3;
 const REACH = 1.45;
@@ -419,6 +419,7 @@ export function createGame(level, { kids: roster } = {}) {
     if (!k.perch) return;
     Object.assign(k, k.perch.from);
     k.perch = null;
+    k.sneaking = true; // back on the ground she creeps, until she chooses to run
     emit('sound', { name: 'drop' });
   }
 
@@ -569,10 +570,9 @@ export function createGame(level, { kids: roster } = {}) {
       mx /= Math.max(1, len);
       mz /= Math.max(1, len);
       const dashing = k.dash > 0;
-      let speed = k.def.speed * (dashing ? 2 : k.sneaking ? 0.55 : 1);
+      let speed = k.def.speed * (dashing ? 2 : k.sneaking && !k.scuttle ? 0.55 : 1);
       const load = usedSlots(k);
       if (load) speed *= k.id === 'tobiah' ? 1 - load * 0.04 : 0.88;
-      if (grid.at(Math.floor(k.x), Math.floor(k.z)) === '=') speed *= 0.5;
       // Nobody sweeps at a gallop: stay with the dust.
       if (sweep) speed = Math.min(speed, sweep.sweep.speed * 1.5);
       const bx = k.x;
@@ -590,7 +590,7 @@ export function createGame(level, { kids: roster } = {}) {
         }
       }
       // Footsteps: sneaking and dashing are silent.
-      if (k.moving && !k.sneaking && !dashing && !sweep) {
+      if (k.moving && !k.sneaking && !k.scuttle && !dashing && !sweep) {
         k.stepTimer -= dt;
         if (k.stepTimer <= 0) {
           k.stepTimer = 0.45;
@@ -759,6 +759,8 @@ export function createGame(level, { kids: roster } = {}) {
       k.cooldown = Math.max(0, k.cooldown - dt);
       k.dash = Math.max(0, k.dash - dt);
       k.duck = Math.max(0, k.duck - dt);
+      // Dalia on top of a low wall scuttles: quiet, but in plain view, whatever the sneak button says.
+      k.scuttle = k.id === 'dalia' && !k.perch && !k.hidden && grid.at(Math.floor(k.x), Math.floor(k.z)) === '=';
     }
     updateActive(active(), input, dt);
     updateGates();

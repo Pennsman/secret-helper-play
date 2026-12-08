@@ -1,7 +1,7 @@
 // Athens: marble stoas, a hill of judges, and a temple on the rock. Paul walked the agora, found an altar
 // "to an unknown god", and spoke to the council on Mars Hill. See docs/LEVELS.md.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=5a93771';
-import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=5a93771';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
+import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=148b6ed';
 
 // A. The agora: a square of altars and statues, a long stoa to the north, a locked library and a council house.
 // Children can stand on a plinth and pass for a statue.

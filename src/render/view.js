@@ -1,13 +1,13 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=5a93771';
-import { kidModel, npcModel, itemModel } from './characters.js?v=5a93771';
-import { materials, label, parchment, NIGHT } from './mat.js?v=5a93771';
-import { createNight, handLamp } from './night.js?v=5a93771';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=5a93771';
-import { heaps, piles } from '../sim/sweep.js?v=5a93771';
-import { Builder } from './geo.js?v=5a93771';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=5a93771';
+import { buildHouse } from './house.js?v=148b6ed';
+import { kidModel, npcModel, itemModel } from './characters.js?v=148b6ed';
+import { materials, label, parchment, NIGHT } from './mat.js?v=148b6ed';
+import { createNight, handLamp } from './night.js?v=148b6ed';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=148b6ed';
+import { heaps, piles } from '../sim/sweep.js?v=148b6ed';
+import { Builder } from './geo.js?v=148b6ed';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=148b6ed';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;
@@ -843,7 +843,7 @@ export function createView(container) {
 
     game.kids.forEach((k, i) => {
       const m = kids[i];
-      animate(m, k.x, k.z, k.dir, k.moving, k.dash > 0 ? 17 : k.sneaking ? 7 : 14, dt);
+      animate(m, k.x, k.z, k.dir, k.moving, k.scuttle ? 24 : k.dash > 0 ? 17 : k.sneaking ? 7 : 14, dt);
       const { pos, squash, tile: onWall } = stand(k, m, dt);
       const lift = pos.y;
       m.root.visible = !k.hidden;
@@ -852,7 +852,7 @@ export function createView(container) {
       m.root.scale.setScalar(1 + (grow - 1) * 0.45);
       m.body.scale.y = (onWall === 'o' ? 0.62 : k.duck > 0 ? 0.86 : 1) * (m.hop ? squash : 1);
       m.pose({
-        clock, phase: m.phase, moving: k.moving, run: k.dash > 0, jog: !k.sneaking, crouch: k.sneaking || onWall === 'o' || k.duck > 0, air: !!m.hop,
+        clock, phase: m.phase, moving: k.moving, run: k.dash > 0, scuttle: !!k.scuttle, jog: !k.sneaking, crouch: k.sneaking || k.scuttle || onWall === 'o' || k.duck > 0, air: !!m.hop,
         reach: !!(k.working && k.perch), work: !!k.working, carry: k.carried.length > 0,
       });
       m.ring.visible = !k.hidden;

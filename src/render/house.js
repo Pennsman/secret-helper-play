@@ -1,13 +1,13 @@
 // Builds the still parts of a level: masonry, furniture, hiding places, rugs and room names.
 import * as THREE from 'three';
-import { materials, rng, CELL } from './mat.js?v=5a93771';
-import { floorNames } from './floornames.js?v=5a93771';
-import { Builder, shade } from './geo.js?v=5a93771';
-import { survey, chunks, buildMasonry, buildDoor, SQUARE } from './walls.js?v=5a93771';
-import { FURNITURE, HIDES, DECOR, rug } from './furniture.js?v=5a93771';
-import { buildPlants } from './plants.js?v=5a93771';
-import { buildDevices } from './devices.js?v=5a93771';
-import { lampStand } from './night.js?v=5a93771';
+import { materials, rng, CELL } from './mat.js?v=148b6ed';
+import { floorNames } from './floornames.js?v=148b6ed';
+import { Builder, shade } from './geo.js?v=148b6ed';
+import { survey, chunks, buildMasonry, buildDoor, SQUARE } from './walls.js?v=148b6ed';
+import { FURNITURE, HIDES, DECOR, rug } from './furniture.js?v=148b6ed';
+import { buildPlants } from './plants.js?v=148b6ed';
+import { buildDevices } from './devices.js?v=148b6ed';
+import { lampStand } from './night.js?v=148b6ed';
 
 const PLANTED = new Set(['olive', 'palm', 'bush']);
 const TURNS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];

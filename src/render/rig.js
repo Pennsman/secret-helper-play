@@ -6,8 +6,8 @@
 // and trims are left out of the rim and the see-through shape: a rim round a nose and mouth
 // runs together into a moustache.
 import * as THREE from 'three';
-import { materials, ghost } from './mat.js?v=5a93771';
-import { Builder, tone } from './geo.js?v=5a93771';
+import { materials, ghost } from './mat.js?v=148b6ed';
+import { Builder, tone } from './geo.js?v=148b6ed';
 
 const TAU = Math.PI * 2;
 

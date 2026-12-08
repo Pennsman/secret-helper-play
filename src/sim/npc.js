@@ -1,6 +1,6 @@
 // The people (and dog): routines, sight, hearing and suspicion. Pure logic.
-import { live, placeAt } from './life.js?v=5a93771';
-import { patience } from './search.js?v=5a93771';
+import { live, placeAt } from './life.js?v=148b6ed';
+import { patience } from './search.js?v=148b6ed';
 
 const TAU = Math.PI * 2;
 export const angleDiff = (a, b) => ((((a - b) % TAU) + TAU * 1.5) % TAU) - Math.PI;
@@ -83,7 +83,7 @@ export function visibility(n, grid, kid) {
   if (grid.at(Math.floor(kid.x), Math.floor(kid.z)) === 'o') return 0;
   // A child up on a ledge is seen as if standing at its foot, and cannot duck.
   const at = kid.perch ? kid.perch.from : kid;
-  const sneaking = kid.sneaking && !kid.perch;
+  const sneaking = kid.sneaking && !kid.perch && !kid.scuttle;
   const dx = at.x - n.x;
   const dz = at.z - n.z;
   const d = Math.hypot(dx, dz);
@@ -104,7 +104,7 @@ export function visibility(n, grid, kid) {
 // Suspicion gained per second while a kid is in view.
 export function noticeRate(strength, kid) {
   let rate = strength * 0.85;
-  if (kid.sneaking && !kid.perch) rate *= 0.55;
+  if (kid.sneaking && !kid.perch && !kid.scuttle) rate *= 0.55;
   if (kid.perch) rate *= 1.15;
   if (!kid.moving) rate *= 0.8;
   if (kid.carried.length) rate *= 1.4;

@@ -2,7 +2,7 @@
 // the Long Piers (thin walkways over open water), the Night Warehouses (a dark grid with lamps),
 // the Fishers' Hamlet (reeds, hens and loose shingle) and the Roman Dwelling (mirrored halls and gates).
 // See docs/LEVELS.md.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=5a93771';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
 
 // Small helpers so the map data stays readable.
 const at = (x, z, wait, face) => ({ x, z, wait, face });

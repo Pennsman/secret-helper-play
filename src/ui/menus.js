@@ -1,9 +1,9 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=5a93771';
-import { CAMPAIGN } from '../levels/index.js?v=5a93771';
-import * as rules from '../sim/campaign.js?v=5a93771';
-import { parFor } from '../sim/game.js?v=5a93771';
-import { pic } from './icons.js?v=5a93771';
+import { KIDS } from '../sim/kids.js?v=148b6ed';
+import { CAMPAIGN } from '../levels/index.js?v=148b6ed';
+import * as rules from '../sim/campaign.js?v=148b6ed';
+import { parFor } from '../sim/game.js?v=148b6ed';
+import { pic } from './icons.js?v=148b6ed';
 
 const lock = pic('padlock', '🔒');
 

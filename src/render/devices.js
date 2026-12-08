@@ -1,8 +1,8 @@
 // Things that play a part: floor plates and the gates they open, and the ledges climbed for
 // high chores. Plates and gates share one colour, so it is plain which works which.
 import * as THREE from 'three';
-import { CELL, materials } from './mat.js?v=5a93771';
-import { Builder, shade } from './geo.js?v=5a93771';
+import { CELL, materials } from './mat.js?v=148b6ed';
+import { Builder, shade } from './geo.js?v=148b6ed';
 
 const LINK = '#16cdb8';
 const LINK_DIM = '#0e8478';

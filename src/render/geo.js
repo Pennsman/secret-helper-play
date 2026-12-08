@@ -1,6 +1,6 @@
 // Builds one merged mesh out of many small painted shapes, so a whole level costs few draw calls.
 import * as THREE from 'three';
-import { CELL, rng } from './mat.js?v=5a93771';
+import { CELL, rng } from './mat.js?v=148b6ed';
 
 const WHITE = new THREE.Color(1, 1, 1);
 const colors = new Map();
