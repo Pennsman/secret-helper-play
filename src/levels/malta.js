@@ -1,7 +1,7 @@
 // Malta: the island where the ship broke up. The islanders lit a fire in the rain, a viper fastened on Paul's hand,
 // and the chief man of the island, Publius, took the shipwrecked in. See docs/LEVELS.md.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
-import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=148b6ed';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=d990b70';
+import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=d990b70';
 
 // A. Shipwreck Beach: open sand, the broken hull, a tide pool, soldiers guarding prisoners and a fire to feed.
 const BEACH = {

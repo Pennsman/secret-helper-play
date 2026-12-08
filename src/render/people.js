@@ -2,9 +2,9 @@
 //
 // Proportions are those of a storybook, not a doll: a child is about three and a half heads
 // tall and a grown-up four and a half, with elbows and knees that bend.
-import { rng } from './mat.js?v=148b6ed';
-import { shade } from './geo.js?v=148b6ed';
-import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=148b6ed';
+import { rng } from './mat.js?v=d990b70';
+import { shade } from './geo.js?v=d990b70';
+import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=d990b70';
 
 const GOLD = '#e2ad42';
 const LEATHER = '#7a4524';
@@ -469,21 +469,6 @@ function pose(m, s) {
       arm[i] = 0.2;
       elbow[i] = 0.32;
       splay[i] = manner.splay + 0.5;
-    }
-  }
-  if (s.scuttle && s.moving) {
-    // Along the wall top like a little crab: low, knees wide, quick short steps and arms out for balance.
-    const p = s.phase;
-    lean -= 0.1;
-    nod = 0.12;
-    lift = Math.abs(Math.sin(p)) * d.H * 0.012;
-    for (const i of [0, 1]) {
-      const q = p + i * Math.PI;
-      thigh[i] = 0.7 + Math.sin(q) * 0.3;
-      knee[i] = -1.25 - Math.max(0, Math.cos(q)) * 0.45;
-      arm[i] = 0.6 + Math.sin(q + 1.6) * 0.4;
-      elbow[i] = 0.7 + Math.cos(q) * 0.25;
-      splay[i] = manner.splay + 0.75 + Math.abs(Math.sin(q)) * 0.25;
     }
   }
   if (s.air) {

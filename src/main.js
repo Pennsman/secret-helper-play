@@ -1,12 +1,12 @@
 // Wires input, the simulation, the 3D view, the menus and the saved stars together.
-import { createGame } from './sim/game.js?v=148b6ed';
-import { CAMPAIGN } from './levels/index.js?v=148b6ed';
-import { resolve, inDemo, cheat } from './sim/campaign.js?v=148b6ed';
-import { createView } from './render/view.js?v=148b6ed';
-import { createHud } from './ui/hud.js?v=148b6ed';
-import { createAudio } from './ui/audio.js?v=148b6ed';
-import * as menus from './ui/menus.js?v=148b6ed';
-import * as purchase from './ui/purchase.js?v=148b6ed';
+import { createGame } from './sim/game.js?v=d990b70';
+import { CAMPAIGN } from './levels/index.js?v=d990b70';
+import { resolve, inDemo, cheat } from './sim/campaign.js?v=d990b70';
+import { createView } from './render/view.js?v=d990b70';
+import { createHud } from './ui/hud.js?v=d990b70';
+import { createAudio } from './ui/audio.js?v=d990b70';
+import * as menus from './ui/menus.js?v=d990b70';
+import * as purchase from './ui/purchase.js?v=d990b70';
 
 const SAVE = 'secrethelper.save.v2';
 const OLD_SAVE = 'secretkeepers.save.v2'; // from before the game was renamed

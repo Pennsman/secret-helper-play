@@ -1,7 +1,7 @@
 // The opening campaign: Dalia starts the secret and gathers her crew, one friend at a time. See docs/LEVELS.md.
 // Every mission has its own place and its own way of moving. Mission 5 is played at Imma's house (home.js).
-import { HOME_MAP } from './home.js?v=148b6ed';
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
+import { HOME_MAP } from './home.js?v=d990b70';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=d990b70';
 
 // Mission 1: a tiny L-shaped cottage and courtyard behind a thick hedge. Walking, leaves, hold and carry.
 const COTTAGE_MAP = {

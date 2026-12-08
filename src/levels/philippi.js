@@ -1,7 +1,7 @@
 // Philippi: a Roman colony in Macedonia, where Paul first met Europe. Lydia sold purple cloth by the river,
 // the jailer's cells shook at midnight, and the soldiers of the forum kept the peace. See docs/LEVELS.md.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
-import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=148b6ed';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=d990b70';
+import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=d990b70';
 
 // A. Lydia's riverside: open green bank, reeds to hide in, drying lines, a locked store.
 const RIVER = {

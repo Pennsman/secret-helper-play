@@ -1,8 +1,8 @@
 // Badges over the places that matter, and pointers at the edge of the view for the ones off screen.
 // The badge's shape says what to do there: round with a ring = hold, square = tap to pick up,
 // dashed blue = a drop-off, a ring that empties = something on the clock.
-import { taskIcon, itemIcon, pic } from './icons.js?v=148b6ed';
-import { heaps } from '../sim/sweep.js?v=148b6ed';
+import { taskIcon, itemIcon, pic } from './icons.js?v=d990b70';
+import { heaps } from '../sim/sweep.js?v=d990b70';
 
 const PING_TIME = 4.5; // seconds the words stay up after picking a chore from the list
 const EDGE = 26;

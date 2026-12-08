@@ -1,9 +1,9 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=148b6ed';
-import { CAMPAIGN } from '../levels/index.js?v=148b6ed';
-import * as rules from '../sim/campaign.js?v=148b6ed';
-import { parFor } from '../sim/game.js?v=148b6ed';
-import { pic } from './icons.js?v=148b6ed';
+import { KIDS } from '../sim/kids.js?v=d990b70';
+import { CAMPAIGN } from '../levels/index.js?v=d990b70';
+import * as rules from '../sim/campaign.js?v=d990b70';
+import { parFor } from '../sim/game.js?v=d990b70';
+import { pic } from './icons.js?v=d990b70';
 
 const lock = pic('padlock', '🔒');
 
@@ -132,9 +132,9 @@ export function unlock(price = '', note = '') {
   const towns = CAMPAIGN.towns.map((t) => `<li><b>${t.name}</b> ${rules.townMissions(t).length} missions</li>`).join('');
   const more = CAMPAIGN.prologue.missions.length - rules.DEMO_MISSIONS;
   return `<h1>The full game</h1>
+    ${note ? `<p class="verse"><b>${note}</b></p>` : ''}
     <p>You have played the free demo. Unlock the rest with one purchase: no ads, no subscription, and it is yours on every phone you sign in to.</p>
     <ul class="roster" style="--c:#8a6335"><li>${more} more opening missions, with Tobiah, Tirzah and Lucius</li>${towns}</ul>
-    ${note ? `<p class="verse">${note}</p>` : ''}
     <div class="stack">${button('ask', null, `Unlock full game${price ? ` · ${price}` : ''}`, 'primary')}${button('restore', null, 'Restore a purchase')}${button('road', null, 'Back to the road')}</div>
     <p class="fine center">A grown-up has to confirm before anything is bought. A one-time purchase.</p>`;
 }

@@ -1,9 +1,9 @@
 // The masonry: cut-away walls of individual blocks, floors, water, doors and the stone
 // footing with arches that the whole level stands on.
 import * as THREE from 'three';
-import { CELL, rng, materials, water } from './mat.js?v=148b6ed';
-import { Builder, shade } from './geo.js?v=148b6ed';
-import { looseFloor, scatter, floorTrim } from './ground.js?v=148b6ed';
+import { CELL, rng, materials, water } from './mat.js?v=d990b70';
+import { Builder, shade } from './geo.js?v=d990b70';
+import { looseFloor, scatter, floorTrim } from './ground.js?v=d990b70';
 
 export const TALL = 2.05; // walls with nothing walkable behind them
 const MID = 1.4; // one step down, beside a tall wall

@@ -1,9 +1,9 @@
 // The in-mission overlay (chores, kids, touch controls, suspicion marks) and the panel that menus appear in.
-import { HEARTS } from '../sim/game.js?v=148b6ed';
-import { badge, clockText } from './menus.js?v=148b6ed';
-import { createGuides } from './guides.js?v=148b6ed';
-import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=148b6ed';
-import { createCelebrate } from './celebrate.js?v=148b6ed';
+import { HEARTS } from '../sim/game.js?v=d990b70';
+import { badge, clockText } from './menus.js?v=d990b70';
+import { createGuides } from './guides.js?v=d990b70';
+import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=d990b70';
+import { createCelebrate } from './celebrate.js?v=d990b70';
 
 const el = (html) => {
   const t = document.createElement('template');

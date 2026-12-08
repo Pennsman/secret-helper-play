@@ -1,9 +1,9 @@
 // One mission: kids, chores, carrying, hiding, abilities and getting caught. Pure logic.
-import { KIDS } from './kids.js?v=148b6ed';
-import { createGrid } from './grid.js?v=148b6ed';
-import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=148b6ed';
-import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=148b6ed';
-import { spread, patience, isGuard, raisesAlarm } from './search.js?v=148b6ed';
+import { KIDS } from './kids.js?v=d990b70';
+import { createGrid } from './grid.js?v=d990b70';
+import { isSweep, createSweep, pushDust, heaps, SWEEP_REACH } from './sweep.js?v=d990b70';
+import { createNpc, updateNpc, visibility, noticeRate, hear, listen, beginTake, STEP_REACH } from './npc.js?v=d990b70';
+import { spread, patience, isGuard, raisesAlarm } from './search.js?v=d990b70';
 
 export const HEARTS = 3;
 const REACH = 1.45;

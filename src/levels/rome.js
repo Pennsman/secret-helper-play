@@ -1,7 +1,7 @@
 // Rome: the end of the road. Paul came in chains, to a rented house under guard, and the news reached the barracks and
 // the palace itself. Roman soldiers watch every place here, and each one calls out the watch. See docs/LEVELS.md.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=148b6ed';
-import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=148b6ed';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=d990b70';
+import { stop, person, f, hide, item, lamp, work, soldier, plan } from './kit.js?v=d990b70';
 
 // A. The Appian Way: a straight road of basalt with tombs and cypresses beside it, a tavern, and patrols that can see a
 // long way down the stones. Cover is at the verge.
