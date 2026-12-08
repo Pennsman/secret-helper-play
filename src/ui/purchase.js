@@ -3,7 +3,7 @@
 // Three ways it can be bought, chosen when the game starts:
 //   store: inside the Android/iOS app, through RevenueCat's Capacitor plugin (see docs/PUBLISHING.md).
 //          NOT YET TRIED against a real store: it needs a RevenueCat account, a product and an app build.
-//   test:  on this computer (localhost) or with ?unlock in the address, buying just unlocks.
+//   test:  on this computer (localhost) only, buying just unlocks.
 //   none:  the plain web page. The full game is sold in the app stores, so there is nothing to buy here.
 //          Exception: the shared play site marks itself as the full game (see freeWeb below).
 
@@ -16,7 +16,8 @@ const storage = {
 };
 
 const plugin = () => window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.Purchases : null;
-const local = () => /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname) || /[?&]unlock\b/.test(location.search);
+// Only this computer counts: no address trick (like ?unlock) can make a deployed page hand out the game.
+export const local = () => /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname);
 
 // What is bought here: 'store' | 'test' | 'none'.
 export const channel = () => (plugin() ? 'store' : local() ? 'test' : 'none');
@@ -24,9 +25,21 @@ export const channel = () => (plugin() ? 'store' : local() ? 'test' : 'none');
 // The free web build (tools/publish_play.py) adds <meta name="full-game"> so shared players get every mission.
 const freeWeb = () => !!document.querySelector('meta[name="full-game"]');
 
+// In the store app the saved flag is only an offline cache: the store's own answer (verify) overrides it.
 let owns = freeWeb() || storage.get();
 export const owned = () => owns;
 function grant() { owns = true; storage.set(true); }
+
+// Ask the store who owns the game, so a hand-edited saved flag cannot unlock anything in the app.
+export async function verify() {
+  const store = plugin();
+  if (!store?.getCustomerInfo) return owns;
+  try {
+    owns = hasEntitlement(await store.getCustomerInfo());
+    storage.set(owns);
+  } catch { /* offline: keep the cached answer */ }
+  return owns;
+}
 
 const hasEntitlement = (info) => !!info?.customerInfo?.entitlements?.active?.[ENTITLEMENT] || !!info?.entitlements?.active?.[ENTITLEMENT];
 

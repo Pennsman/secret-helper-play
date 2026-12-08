@@ -1,8 +1,8 @@
 // Badges over the places that matter, and pointers at the edge of the view for the ones off screen.
 // The badge's shape says what to do there: round with a ring = hold, square = tap to pick up,
 // dashed blue = a drop-off, a ring that empties = something on the clock.
-import { taskIcon, itemIcon } from './icons.js?v=e2cfeb4';
-import { heaps } from '../sim/sweep.js?v=e2cfeb4';
+import { taskIcon, itemIcon, pic } from './icons.js?v=120e86f';
+import { heaps } from '../sim/sweep.js?v=120e86f';
 
 const PING_TIME = 4.5; // seconds the words stay up after picking a chore from the list
 const EDGE = 26;
@@ -41,7 +41,7 @@ export function createGuides(layer) {
         if (!found && !game.canWork(task) && me.sweeping !== task) continue;
         heaps(task.sweep).forEach((s, i) => {
           // While a heap is being swept, call out where it is going.
-          if (me.stroke === s) out.push({ key: `t${task.id}`, ...mid({ x: s.to[0], z: s.to[1] }), y: 1.1, kind: 'drop', icon: s.out ? '🚪' : '🧹', live: true, label: s.out ? 'Out here' : 'To this pile' });
+          if (me.stroke === s) out.push({ key: `t${task.id}`, ...mid({ x: s.to[0], z: s.to[1] }), y: 1.1, kind: 'drop', icon: s.out ? pic('door', '🚪') : pic('pile', '🧹'), live: true, label: s.out ? 'Out here' : 'To this pile' });
           else out.push({ key: `s${task.id}.${task.sweep.stage}.${i}`, ...s.at, y: 1.15, kind: 'hold', icon, live: fresh, found, label: i ? '' : words, progress: s.along / s.length });
         });
       } else if (def.type === 'work') {
@@ -50,7 +50,7 @@ export function createGuides(layer) {
         const mine = me.carried.filter((it) => it.task === task);
         for (const it of game.items) {
           if (it.task !== task || it.holder || it.placed || it.waiting || (!found && !game.canTake(it))) continue;
-          out.push({ key: `i${it.uid}`, x: it.x, z: it.z, y: 1.15, kind: 'tap', icon: itemIcon(it.kind), found, label: words });
+          out.push({ key: `i${it.uid}`, x: it.x, z: it.z, y: 1.15, kind: 'tap', icon: itemIcon(it.kind, def.warm), found, label: words });
         }
         if (!mine.length && !found) continue;
         // Each distinct drop-off gets its own badge (a matching chore has several).
@@ -70,31 +70,31 @@ export function createGuides(layer) {
       const k = it.holder;
       // With several loads on one carrier, show the one closest to running out.
       if (k && game.items.some((o) => o.holder === k && o.warmLeft !== null && o.warmLeft < it.warmLeft)) continue;
-      out.push({ key: `c${it.uid}`, x: k ? k.x : it.x, z: k ? k.z : it.z, y: k ? 2.3 : 1.1, kind: 'timer', icon: itemIcon(it.kind), live: it.warmLeft < 10,
+      out.push({ key: `c${it.uid}`, x: k ? k.x : it.x, z: k ? k.z : it.z, y: k ? 2.3 : 1.1, kind: 'timer', icon: itemIcon(it.kind, it.task.def.warm), live: it.warmLeft < 10,
         progress: it.warmLeft / (it.span || it.task.def.warm) });
     }
     if (me.id === 'tirzah') {
       game.doors.forEach((d, i) => {
-        if (!d.open && !d.barred) out.push({ key: `l${i}`, x: d.x + d.w / 2, z: d.z + d.d / 2, y: 1.9, kind: 'hold', icon: '🔒', progress: d.progress });
+        if (!d.open && !d.barred) out.push({ key: `l${i}`, x: d.x + d.w / 2, z: d.z + d.d / 2, y: 1.9, kind: 'hold', icon: pic('lockpick', '🗝️'), progress: d.progress });
       });
     }
     // The heavy gate, for the one strong enough to hold it.
     if (me.def.canCarry.includes('heavy') && !me.lifting) {
       const near = [];
       game.map.rows.forEach((row, z) => [...row].forEach((c, x) => { if (c === 'D') near.push({ x: x + 0.5, z: z + 0.5 }); }));
-      if (near.length) out.push({ key: 'lift', x: near.reduce((s, p) => s + p.x, 0) / near.length, z: near.reduce((s, p) => s + p.z, 0) / near.length, y: 1.9, kind: 'tap', icon: '💪' });
+      if (near.length) out.push({ key: 'lift', x: near.reduce((s, p) => s + p.x, 0) / near.length, z: near.reduce((s, p) => s + p.z, 0) / near.length, y: 1.9, kind: 'tap', icon: pic('strong', '💪') });
     }
     // Lamps that can be put out, when the child is close.
     if (game.grid.dark) {
       game.grid.lights.forEach((l, i) => {
-        if (l.on && !l.fixed && Math.hypot(l.x + 0.5 - me.x, l.z + 0.5 - me.z) < 3.2) out.push({ key: `p${i}`, x: l.x + 0.5, z: l.z + 0.5, y: 1.7, kind: 'tap', icon: '💨' });
+        if (l.on && !l.fixed && Math.hypot(l.x + 0.5 - me.x, l.z + 0.5 - me.z) < 3.2) out.push({ key: `p${i}`, x: l.x + 0.5, z: l.z + 0.5, y: 1.7, kind: 'tap', icon: pic('snuff', '💨') });
       });
     }
     if (game.escaping) {
       const home = game.map.start;
       const x = home.reduce((s, p) => s + p[0] + 0.5, 0) / home.length;
       const z = home.reduce((s, p) => s + p[1] + 0.5, 0) / home.length;
-      out.push({ key: 'exit', x, z, y: 1.6, kind: 'exit', icon: '🏠', live: !game.isOut(me), label: 'Way out' });
+      out.push({ key: 'exit', x, z, y: 1.6, kind: 'exit', icon: pic('home', '🏠'), live: !game.isOut(me), label: 'Way out' });
     }
     return out;
   }
@@ -142,7 +142,7 @@ export function createGuides(layer) {
         n.style.setProperty('--turn', `${turn}rad`);
         n.style.setProperty('--p', `${Math.round((t.progress || 0) * 360)}deg`);
         const [icon, text] = n.children;
-        if (icon.textContent !== t.icon) icon.textContent = t.icon;
+        if (icon.dataset.k !== t.icon) { icon.innerHTML = t.icon; icon.dataset.k = t.icon; }
         const label = off ? '' : t.label || '';
         if (text.textContent !== label) text.textContent = label;
         // Keep the words inside the view.

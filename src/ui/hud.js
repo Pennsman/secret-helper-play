@@ -1,9 +1,9 @@
 // The in-mission overlay (chores, kids, touch controls, suspicion marks) and the panel that menus appear in.
-import { HEARTS } from '../sim/game.js?v=e2cfeb4';
-import { badge, clockText } from './menus.js?v=e2cfeb4';
-import { createGuides } from './guides.js?v=e2cfeb4';
-import { taskIcon, itemIcon } from './icons.js?v=e2cfeb4';
-import { createCelebrate } from './celebrate.js?v=e2cfeb4';
+import { HEARTS } from '../sim/game.js?v=120e86f';
+import { badge, clockText } from './menus.js?v=120e86f';
+import { createGuides } from './guides.js?v=120e86f';
+import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=120e86f';
+import { createCelebrate } from './celebrate.js?v=120e86f';
 
 const el = (html) => {
   const t = document.createElement('template');
@@ -16,13 +16,12 @@ const needs = (task, game) => (task.def.needs || task.def.who || []).filter((id)
 
 // The word on the action button.
 const VERB = { pickup: 'Pick up', drop: 'Put down', deliver: 'Deliver', hide: 'Hide', unhide: 'Climb out', lock: 'Pick lock', climb: 'Climb up', down: 'Hop down', snuff: 'Snuff', lift: 'Lift gate', letgo: 'Let go' };
-const PICTURE = { hide: '🙈', unhide: '👀', lock: '🔒', drop: '⬇️', climb: '🪜', down: '⬇️', snuff: '💨', lift: '💪', letgo: '⬇️' };
 
 // The big button: a picture, what it does, and whether to tap or hold.
 function face(it) {
   if (!it) return '<span>·</span>';
   const task = it.kind === 'work' || it.kind === 'sweep' ? it.target : it.target?.task;
-  const picture = PICTURE[it.kind] || (it.kind === 'pickup' ? itemIcon(it.target.kind) : task ? taskIcon(task.def) : '✋');
+  const picture = actionIcon(it.kind) || (it.kind === 'pickup' ? itemIcon(it.target.kind, it.target.task?.def.warm) : task ? taskIcon(task.def) : handIcon());
   const word = VERB[it.kind] || task.def.verb.split(' ')[0];
   return `<b>${picture}</b><span>${word}</span>${it.ok ? `<small>${it.hold ? 'hold' : 'tap'}</small>` : ''}`;
 }
@@ -158,9 +157,9 @@ export function createHud(root, actions) {
     input: () => touch,
     release() { releaseStick(); releaseAct(); },
     // Show a menu panel. Menus scroll back to the top unless asked to stay put.
-    screen(html, { keepScroll = false, solid = false } = {}) {
+    screen(html, { keepScroll = false, solid = false, cover = false } = {}) {
       const top = keepScroll ? screen.scrollTop : 0;
-      screen.innerHTML = `<div class="panel">${html}</div>`;
+      screen.innerHTML = `<div class="panel${cover ? ' titlescreen' : ''}">${html}</div>`;
       screen.classList.toggle('solid', solid);
       screen.hidden = false;
       screen.scrollTop = top;
@@ -238,8 +237,9 @@ export function createHud(root, actions) {
         if (!t.done && t.total > 1) extra = ` ${t.delivered}/${t.total}`;
         if (warm) extra = ` <mark>${Math.ceil(warm.warmLeft)}s</mark>`;
         const later = !t.done && game.waitingOn(t);
+        const order = t.def.ordered && !t.done ? pic('ordered', '①②') : '';
         const html = t.done ? `<i class="tick">✔</i><span>${t.def.short}</span>${needs(t, game)}`
-          : `<span>${later ? '⏳' : taskIcon(t.def)} ${t.def.short}${extra}</span>${needs(t, game)}`;
+          : `<span>${later ? pic('hourglass', '⏳') : taskIcon(t.def)} ${t.def.short}${extra}</span>${order}${needs(t, game)}`;
         if (li.dataset.html !== html) { li.innerHTML = html; li.dataset.html = html; }
         li.classList.toggle('done', t.done);
         li.classList.toggle('later', !!later);
@@ -267,7 +267,8 @@ export function createHud(root, actions) {
       });
 
       const trick = $('#trick');
-      trick.querySelector('span').textContent = k.cooldown > 0 ? `${k.def.ability.name} (${Math.ceil(k.cooldown)}s)` : k.def.ability.name;
+      const trickHtml = `${abilityIcon(k.def.ability.id)} ${k.cooldown > 0 ? `${k.def.ability.name} (${Math.ceil(k.cooldown)}s)` : k.def.ability.name}`;
+      if (trick.dataset.html !== trickHtml) { trick.querySelector('span').innerHTML = trickHtml; trick.dataset.html = trickHtml; }
       trick.querySelector('i').style.width = `${(1 - k.cooldown / k.def.ability.cooldown) * 100}%`;
       trick.classList.toggle('cooling', k.cooldown > 0);
       $('#sneak').classList.toggle('on', k.sneaking);
@@ -304,7 +305,8 @@ export function createHud(root, actions) {
         m.hidden = !p.visible || (!icon && meter < 0.02);
         m.style.transform = `translate(${p.x}px, ${p.y}px)`;
         m.className = `mark ${n.asleep ? 'sleep' : s > 0.55 ? 'alarm' : 'wary'}`;
-        m.firstElementChild.textContent = icon;
+        const shown = icon.includes('👂') ? pic('ear', '👂') + (icon.endsWith('?') ? '?' : '') : icon;
+        if (m.dataset.shown !== shown) { m.firstElementChild.innerHTML = shown; m.dataset.shown = shown; }
         m.lastElementChild.hidden = meter < 0.02;
         m.lastElementChild.firstElementChild.style.width = `${meter * 100}%`;
       });

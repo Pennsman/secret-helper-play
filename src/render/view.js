@@ -1,13 +1,13 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=e2cfeb4';
-import { kidModel, npcModel, itemModel } from './characters.js?v=e2cfeb4';
-import { materials, label, parchment, NIGHT } from './mat.js?v=e2cfeb4';
-import { createNight, handLamp } from './night.js?v=e2cfeb4';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=e2cfeb4';
-import { heaps, piles } from '../sim/sweep.js?v=e2cfeb4';
-import { Builder } from './geo.js?v=e2cfeb4';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=e2cfeb4';
+import { buildHouse } from './house.js?v=120e86f';
+import { kidModel, npcModel, itemModel } from './characters.js?v=120e86f';
+import { materials, label, parchment, NIGHT } from './mat.js?v=120e86f';
+import { createNight, handLamp } from './night.js?v=120e86f';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=120e86f';
+import { heaps, piles } from '../sim/sweep.js?v=120e86f';
+import { Builder } from './geo.js?v=120e86f';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=120e86f';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;
@@ -731,7 +731,9 @@ export function createView(container) {
   function drawCone(n, m) {
     const show = !n.asleep && n.state !== 'eat';
     // At a double take the cone flickers like eyes blinking.
-    m.cone.visible = show && !(n.take && Math.floor(n.take.t * 14) % 2 === 1);
+    // Waking up: a slow blink (about three) while they are still groggy and see nothing.
+    const groggy = n.waking > 0 && Math.floor(n.waking * 4) % 2 === 1;
+    m.cone.visible = show && !groggy && !(n.take && Math.floor(n.take.t * 14) % 2 === 1);
     if (!m.cone.visible) return;
     const half = (n.def.fov * Math.PI) / 360;
     m.cone.userData.uniforms.uEye.value.set(n.x, n.z);

@@ -1,6 +1,6 @@
 // The people (and dog): routines, sight, hearing and suspicion. Pure logic.
-import { live, placeAt } from './life.js?v=e2cfeb4';
-import { patience } from './search.js?v=e2cfeb4';
+import { live, placeAt } from './life.js?v=120e86f';
+import { patience } from './search.js?v=120e86f';
 
 const TAU = Math.PI * 2;
 export const angleDiff = (a, b) => ((((a - b) % TAU) + TAU * 1.5) % TAU) - Math.PI;
@@ -24,6 +24,7 @@ export function createNpc(id, def) {
     heard: 0, // seconds left showing that a sound reached them
     pause: 0, // a moment of surprise before setting off to look
     stirred: 0, // a sleeper who has heard one soft sound
+    waking: 0, // seconds left of groggy waking: standing still, not yet seeing anything
     listen: 0, // a dog's attention to something moving close by
     act: null, // what they are busy with at a stop: {name, face, left}
     beat: 0, aside: null, asideStop: -1,
@@ -78,7 +79,7 @@ function canSee(n, grid, x, z) {
 
 // How well can this person see this kid right now? 0 = not at all.
 export function visibility(n, grid, kid) {
-  if (n.asleep || n.state === 'eat' || kid.hidden || grid.isHideout(kid.x, kid.z)) return 0;
+  if (n.asleep || n.waking > 0 || n.state === 'eat' || kid.hidden || grid.isHideout(kid.x, kid.z)) return 0;
   if (grid.at(Math.floor(kid.x), Math.floor(kid.z)) === 'o') return 0;
   // A child up on a ledge is seen as if standing at its foot, and cannot duck.
   const at = kid.perch ? kid.perch.from : kid;
@@ -127,6 +128,16 @@ export function earsOf(n) {
 export function carries(grid, x, z, tx, tz, reach) {
   const d = Math.hypot(tx - x, tz - z);
   return d <= reach && d <= reach - grid.wallsBetween(x, z, tx, tz) * WALL_MUFFLE;
+}
+
+// Waking up is not instant: a groggy moment (the cone blinks) in which the kid can slip away or drop into a sneak.
+export const WAKE_TIME = 1.5;
+export function wakeUp(n) {
+  n.asleep = false;
+  n.stirred = 0;
+  n.waking = WAKE_TIME;
+  n.take = null;
+  n.path = null;
 }
 
 export const TAKE_TIME = 0.75; // the double take: eyes blinking, cone fixed on the place they saw movement
@@ -207,10 +218,13 @@ export function hear(n, grid, noise) {
     }
     // Footsteps a moment apart are one disturbance, not two.
     if (!loud && n.stirred > 3.2) return true;
-    n.asleep = false;
-    n.stirred = 0;
     n.napTimer = n.def.nap.wake;
+    wakeUp(n);
+    n.suspicion = Math.max(n.suspicion, 0.3);
+    return true;
   }
+  // Still groggy: the sound is only a blur.
+  if (n.waking > 0) return true;
   // Somebody already closing in on a child they can see is not put off.
   if (n.suspicion > 0.55 && n.seeing) return true;
   n.suspicion = Math.max(n.suspicion, loud ? 0.45 : 0.3);
@@ -226,6 +240,7 @@ export function hear(n, grid, noise) {
 export function updateNpc(n, grid, dt) {
   n.moving = false;
   n.stirred = Math.max(0, n.stirred - dt);
+  if (n.waking > 0) n.waking = Math.max(0, n.waking - dt);
   n.unseen += dt;
   n.heard = Math.max(0, n.heard - dt);
   if (!n.listening) n.listen = Math.max(0, n.listen - dt * 0.4);
@@ -241,11 +256,13 @@ export function updateNpc(n, grid, dt) {
     const seat = n.def.route[0];
     const seated = Math.hypot(n.x - seat.x - 0.5, n.z - seat.z - 0.5) < 0.3;
     if (n.napTimer <= 0 && (n.asleep || seated)) {
-      n.asleep = !n.asleep;
+      if (n.asleep) wakeUp(n); else n.asleep = true;
       n.napTimer = n.asleep ? n.def.nap.sleep : n.def.nap.wake;
     }
   }
   if (n.asleep) { n.take = null; return; }
+  // Groggy: stand still, see nothing, until the blinking stops.
+  if (n.waking > 0) { n.act = null; return; }
 
   if (n.take) {
     turnTo(n, Math.atan2(n.take.z - n.z, n.take.x - n.x), dt, 20);

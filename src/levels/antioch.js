@@ -3,7 +3,7 @@
 //   Olive Grove Farms      small buildings scattered among trees: bring the animals home.
 //   Riverside Shanties     a winding warren: creaking boards, hanging cloth, kid-sized shortcuts.
 //   The Elder's Mansion    mirrored wings: locks, plates and gates, chores in order.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=e2cfeb4';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=120e86f';
 
 // One lamp for the gathering chores.
 const lamp = (x, z) => ({ kind: 'lamp', name: 'clay lamp', size: 'small', x, z });

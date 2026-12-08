@@ -1,12 +1,12 @@
 // Wires input, the simulation, the 3D view, the menus and the saved stars together.
-import { createGame } from './sim/game.js?v=e2cfeb4';
-import { CAMPAIGN } from './levels/index.js?v=e2cfeb4';
-import { resolve, inDemo } from './sim/campaign.js?v=e2cfeb4';
-import { createView } from './render/view.js?v=e2cfeb4';
-import { createHud } from './ui/hud.js?v=e2cfeb4';
-import { createAudio } from './ui/audio.js?v=e2cfeb4';
-import * as menus from './ui/menus.js?v=e2cfeb4';
-import * as purchase from './ui/purchase.js?v=e2cfeb4';
+import { createGame } from './sim/game.js?v=120e86f';
+import { CAMPAIGN } from './levels/index.js?v=120e86f';
+import { resolve, inDemo } from './sim/campaign.js?v=120e86f';
+import { createView } from './render/view.js?v=120e86f';
+import { createHud } from './ui/hud.js?v=120e86f';
+import { createAudio } from './ui/audio.js?v=120e86f';
+import * as menus from './ui/menus.js?v=120e86f';
+import * as purchase from './ui/purchase.js?v=120e86f';
 
 const SAVE = 'secrethelper.save.v2';
 const OLD_SAVE = 'secretkeepers.save.v2'; // from before the game was renamed
@@ -45,7 +45,7 @@ function menu(html, options = {}) {
 }
 
 const actions = {
-  home() { menu(menus.title(stars, audio.on)); },
+  home() { menu(menus.title(stars, audio.on), { cover: true }); },
   how() { menu(menus.how()); },
   road() { confirmReset = false; missionId = null; menu(menus.road(stars, false, purchase.owned())); },
   reset() {
@@ -129,12 +129,13 @@ const actions = {
     audio.wake();
     audio.toggle(which);
     if (mode === 'pause') hud.screen(menus.pause(audio.on, game.active().def), { keepScroll: true });
-    else menu(menus.title(stars, audio.on), { keepScroll: true });
+    else menu(menus.title(stars, audio.on), { keepScroll: true, cover: true });
   },
 };
 
 const hud = createHud(document.getElementById('ui'), actions);
 view.load(game);
+purchase.verify(); // in the store app, the store decides who owns the game
 actions.home();
 
 // The win party before the result screen: a few seconds, or until a tap or key skips it.
@@ -298,4 +299,5 @@ requestAnimationFrame(frame);
 
 document.getElementById('loading')?.remove();
 // Handle for debugging and automated checks.
-window.secretHelper = { get game() { return game; }, get mode() { return mode; }, get stars() { return stars; }, campaign: CAMPAIGN, view, actions, keys, step, purchase };
+// Developer handle for the console: only on this computer, never on a published page.
+if (purchase.local()) window.secretHelper = { get game() { return game; }, get mode() { return mode; }, get stars() { return stars; }, campaign: CAMPAIGN, view, actions, keys, step, purchase };

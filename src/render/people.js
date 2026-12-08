@@ -2,9 +2,9 @@
 //
 // Proportions are those of a storybook, not a doll: a child is about three and a half heads
 // tall and a grown-up four and a half, with elbows and knees that bend.
-import { rng } from './mat.js?v=e2cfeb4';
-import { shade } from './geo.js?v=e2cfeb4';
-import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=e2cfeb4';
+import { rng } from './mat.js?v=120e86f';
+import { shade } from './geo.js?v=120e86f';
+import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=120e86f';
 
 const GOLD = '#e2ad42';
 const LEATHER = '#7a4524';

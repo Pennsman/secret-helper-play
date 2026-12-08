@@ -4,10 +4,10 @@
 // with its front toward +z. It receives p = { b, g, l, theme, r }: the solid builder, the
 // builder for flames and other bright things, and the builder for pools of warm light.
 // It returns the height of the object, so items and markers can sit on top of it.
-import { CELL } from './mat.js?v=e2cfeb4';
-import { shade } from './geo.js?v=e2cfeb4';
-import { SQUARE } from './walls.js?v=e2cfeb4';
-import { goat, fish } from './animals.js?v=e2cfeb4';
+import { CELL } from './mat.js?v=120e86f';
+import { shade } from './geo.js?v=120e86f';
+import { SQUARE } from './walls.js?v=120e86f';
+import { goat, fish } from './animals.js?v=120e86f';
 
 const WOOD = '#a4683a';
 const WOOD_D = '#734625';

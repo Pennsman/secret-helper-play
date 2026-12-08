@@ -1,8 +1,11 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=e2cfeb4';
-import { CAMPAIGN } from '../levels/index.js?v=e2cfeb4';
-import * as rules from '../sim/campaign.js?v=e2cfeb4';
-import { parFor } from '../sim/game.js?v=e2cfeb4';
+import { KIDS } from '../sim/kids.js?v=120e86f';
+import { CAMPAIGN } from '../levels/index.js?v=120e86f';
+import * as rules from '../sim/campaign.js?v=120e86f';
+import { parFor } from '../sim/game.js?v=120e86f';
+import { pic } from './icons.js?v=120e86f';
+
+const lock = pic('padlock', '🔒');
 
 export const kidDef = (id) => KIDS.find((k) => k.id === id);
 export const badge = (id) => `<i class="who" style="background:${kidDef(id).color}" title="${kidDef(id).name}">${kidDef(id).name[0]}</i>`;
@@ -13,18 +16,19 @@ const button = (act, arg, label, cls = '') => `<button class="${cls}" data-act="
 export const controls = `<dl class="keys">
     <dt>Pad</dt><dd>Walk</dd>
     <dt>Big button</dt><dd>It says <b>tap</b> or <b>hold</b>. To sweep, hold it and walk the dust to the pile</dd>
-    <dt><i class="key hold">🔧</i></dt><dd>Hold here</dd>
-    <dt><i class="key tap">🍞</i></dt><dd>Tap to pick this up</dd>
-    <dt><i class="key drop">🍞</i></dt><dd>Take it here</dd>
-    <dt>Chores</dt><dd>Tap one in the list to be shown where it is. ⏳ means another chore comes first</dd>
+    <dt><i class="key hold">${pic('hammer', '🔧')}</i></dt><dd>Hold here</dd>
+    <dt><i class="key tap">${pic('bread', '🍞')}</i></dt><dd>Tap to pick this up</dd>
+    <dt><i class="key drop">${pic('bread', '🍞')}</i></dt><dd>Take it here</dd>
+    <dt>Chores</dt><dd>Tap one in the list to be shown where it is. ${pic('hourglass', '⏳')} means another chore comes first</dd>
     <dt>Leaves</dt><dd>Children can push through bushes and hangings, and are hidden inside them</dd>
     <dt>Dark</dt><dd>People see far only into lamplight. Snuff lamps, but some folk light them again</dd>
     <dt>Gates</dt><dd>Open while a child or a heavy load rests on a floor plate</dd>
+    <dt>Holes</dt><dd>${pic('crawl', '🕳️')} Only Neri fits through a mouse hole in a wall</dd>
     <dt>Loose floor</dt><dd>Creaks even when sneaking, except under Neri</dd>
     <dt>Sneak</dt><dd>On/off: silent, harder to see, hidden behind low things</dd>
     <dt>Trick</dt><dd>The kid's special trick (Dalia can also tap the house to aim)</dd>
     <dt>Names</dt><dd>Switch kid</dd>
-    <dt>Noise 👂</dt><dd>If a sound ring touches someone, or their listening circle, they come to look. Sneaking is silent, except inside a dog's orange circle. A dog that hears you barks for help</dd><dt>Zoom</dt><dd>Pinch with two fingers (or use the mouse wheel)</dd>
+    <dt>Noise ${pic('ear', '👂')}</dt><dd>If a sound ring touches someone, or their listening circle, they come to look. Sneaking is silent, except inside a dog's orange circle. A dog that hears you barks for help</dd><dt>Zoom</dt><dd>Pinch with two fingers (or use the mouse wheel)</dd>
   </dl>
   <p class="fine center">Finish every chore, then bring everyone back to the hideout. The clock starts when someone leaves it.<br>Yellow cones show what people see. In the faint part, only a standing child is visible.
   Kids you are not controlling wait where you leave them. Keyboard: WASD or arrows, E or Space, C, Q, numbers, Esc.</p>`;
@@ -34,10 +38,14 @@ const switches = (on) => `${button('audio', 'music', `Music: ${on.music ? 'on' :
 
 export function title(stars, on) {
   const started = Object.keys(stars).length > 0;
-  return `<h1>Secret Helper</h1>
+  const cast = KIDS.map((k, i) => `<i class="cast" style="--c:${k.color};--d:${i * 0.25}s" title="${k.name}">${k.name[0]}<small>${k.name}</small></i>`).join('');
+  return `<div class="sun"></div>
+    <p class="kicker">A game of quiet kindness</p>
+    <h1><span>Secret</span> Helper</h1>
+    <div class="cast-row">${cast}</div>
     <p class="verse">“Let not thy left hand know what thy right hand doeth.” <span>Matthew 6:3</span></p>
-    <p>Long ago, a girl named Dalia decides to do good where nobody can thank her for it. She will need friends.</p>
-    <div class="stack">${button('road', null, started ? 'Continue' : 'Begin', 'primary')}${button('how', null, 'How to play')}</div>
+    <p class="tale">Long ago, a girl named Dalia decides to do good where nobody can thank her for it. She will need friends.</p>
+    <div class="stack">${button('road', null, started ? 'Continue' : 'Begin', 'primary big')}${button('how', null, 'How to play')}</div>
     <div class="row center">${switches(on)}</div>`;
 }
 
@@ -54,20 +62,20 @@ export function road(stars, confirmReset, owned = true) {
     const open = rules.prologueOpen(CAMPAIGN, stars, i);
     // Past the demo, a mission shows a lock that leads to the unlock screen.
     if (!owned && !rules.inDemo(CAMPAIGN, m.id)) {
-      return `<li>${button('unlock', null, `<i class="step">${i + 1}</i><span><b>🔒 ${m.name}</b><small>Full game</small></span>${starText(0)}`, 'mission locked-full')}</li>`;
+      return `<li>${button('unlock', null, `<i class="step">${i + 1}</i><span><b>${lock} ${m.name}</b><small>Full game</small></span>${starText(0)}`, 'mission locked-full')}</li>`;
     }
     const joins = m.join ? ` ${badge(m.join)} joins` : '';
     return `<li>${button('brief', m.id, `<i class="step">${i + 1}</i><span><b>${open ? m.name : 'Locked'}</b><small>${open ? joins : ''}</small></span>${starText(stars[m.id] || 0)}`,
       `mission${open ? '' : ' locked'}${open && !stars[m.id] ? ' next' : ''}`)}</li>`;
   }).join('');
   const cards = towns.map((town, i) => {
-    if (!owned) return button('unlock', null, `<b>🔒 ${town.name}</b><small>Full game</small>`, 'town locked-full');
+    if (!owned) return button('unlock', null, `<b>${lock} ${town.name}</b><small>Full game</small>`, 'town locked-full');
     const s = rules.townStatus(CAMPAIGN, stars, i);
     const total = rules.townMissions(town).length * rules.MAX_STARS;
     const detail = s.open ? `★ ${rules.townStars(town, stars)} / ${total}`
       : !s.previousOpen ? (i ? `Open ${towns[i - 1].name} first` : 'Finish the opening missions') + ` · needs ${s.need} ★`
         : `Needs ${s.need} ★ in all (you have ${s.have})`;
-    return button('town', i, `<b>${s.open ? '' : '🔒 '}${town.name}</b><small>${detail}</small>`, `town${s.open ? '' : ' locked'}`);
+    return button('town', i, `<b>${s.open ? '' : lock + ' '}${town.name}</b><small>${detail}</small>`, `town${s.open ? '' : ' locked'}`);
   }).join('');
   const demo = owned ? '' : `<p class="blurb">Free demo: the first ${rules.DEMO_MISSIONS} missions. ${button('unlock', null, 'Unlock the full game', 'primary')}</p>`;
   return `<h1>The Road</h1><p class="tally">★ ${rules.totalStars(CAMPAIGN, stars)}</p>${demo}
@@ -89,7 +97,7 @@ export function town(stars, townIndex, placeId) {
   const places = t.locations.map((l) => {
     const have = l.missions.reduce((sum, m) => sum + (stars[m.id] || 0), 0);
     const cls = `place${open(l) ? '' : ' locked'}${l === chosen ? ' chosen' : ''}`;
-    return `<button class="${cls}" style="left:${l.pos[0]}%;top:${l.pos[1]}%" data-act="place" data-arg="${l.id}"><b>${open(l) ? l.name : '🔒 ' + l.name}</b><small>★ ${have}/${l.missions.length * 3}</small></button>`;
+    return `<button class="${cls}" style="left:${l.pos[0]}%;top:${l.pos[1]}%" data-act="place" data-arg="${l.id}"><b>${open(l) ? l.name : lock + ' ' + l.name}</b><small>★ ${have}/${l.missions.length * 3}</small></button>`;
   }).join('');
   const missions = chosen.missions.map((m, tier) => {
     const s = rules.missionStatus(t, stars, chosen, tier);
