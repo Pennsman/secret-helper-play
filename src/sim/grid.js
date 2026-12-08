@@ -1,5 +1,5 @@
 // Tile grid: movement, sight, hearing and path finding. Pure logic.
-import { thingsOf } from './life.js?v=120e86f';
+import { thingsOf } from './life.js?v=5a93771';
 
 // Locked doors: each connected group of 'L' tiles, as a rectangle.
 function findDoors(rows) {

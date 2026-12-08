@@ -1,13 +1,13 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=120e86f';
-import { kidModel, npcModel, itemModel } from './characters.js?v=120e86f';
-import { materials, label, parchment, NIGHT } from './mat.js?v=120e86f';
-import { createNight, handLamp } from './night.js?v=120e86f';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=120e86f';
-import { heaps, piles } from '../sim/sweep.js?v=120e86f';
-import { Builder } from './geo.js?v=120e86f';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=120e86f';
+import { buildHouse } from './house.js?v=5a93771';
+import { kidModel, npcModel, itemModel } from './characters.js?v=5a93771';
+import { materials, label, parchment, NIGHT } from './mat.js?v=5a93771';
+import { createNight, handLamp } from './night.js?v=5a93771';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=5a93771';
+import { heaps, piles } from '../sim/sweep.js?v=5a93771';
+import { Builder } from './geo.js?v=5a93771';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=5a93771';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;

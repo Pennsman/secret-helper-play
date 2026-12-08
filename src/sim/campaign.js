@@ -40,10 +40,11 @@ export const prologueDone = (campaign, stars) => campaign.prologue.missions.ever
 
 // The opening missions are played in order.
 export function prologueOpen(campaign, stars, index) {
-  return index === 0 || stars[campaign.prologue.missions[index - 1].id] > 0;
+  return cheat.on || index === 0 || stars[campaign.prologue.missions[index - 1].id] > 0;
 }
 
 export function townStatus(campaign, stars, index) {
+  if (cheat.on) return { open: true, previousOpen: true, need: 0, have: 0 };
   const before = [...campaign.prologue.missions, ...campaign.towns.slice(0, index).flatMap(townMissions)];
   const need = Math.ceil(before.length * MAX_STARS * TOWN_SHARE);
   const have = totalStars(campaign, stars);
@@ -52,8 +53,11 @@ export function townStatus(campaign, stars, index) {
 }
 
 // A place opens when it is a starting place, or a linked place has had its first mission done.
+// The owner's cheat: set on by main.js when the secret unlock link is used. Everything opens, nothing is saved.
+export const cheat = { on: false };
+
 export function locationOpen(town, stars, location) {
-  if (location.start) return true;
+  if (cheat.on || location.start) return true;
   return town.locations.some((other) => {
     const linked = other.links?.includes(location.id) || location.links?.includes(other.id);
     return linked && stars[other.missions[0].id] > 0;
@@ -67,6 +71,7 @@ export function tierNeed(town, tier) {
 }
 
 export function missionStatus(town, stars, location, tier) {
+  if (cheat.on) return { open: true };
   if (!locationOpen(town, stars, location)) return { open: false, why: 'Finish a neighbouring place first' };
   if (tier === 0) return { open: true };
   if (!(stars[location.missions[tier - 1].id] > 0)) return { open: false, why: 'Finish the mission before this one' };

@@ -1,9 +1,9 @@
 // The in-mission overlay (chores, kids, touch controls, suspicion marks) and the panel that menus appear in.
-import { HEARTS } from '../sim/game.js?v=120e86f';
-import { badge, clockText } from './menus.js?v=120e86f';
-import { createGuides } from './guides.js?v=120e86f';
-import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=120e86f';
-import { createCelebrate } from './celebrate.js?v=120e86f';
+import { HEARTS } from '../sim/game.js?v=5a93771';
+import { badge, clockText } from './menus.js?v=5a93771';
+import { createGuides } from './guides.js?v=5a93771';
+import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=5a93771';
+import { createCelebrate } from './celebrate.js?v=5a93771';
 
 const el = (html) => {
   const t = document.createElement('template');
@@ -192,7 +192,7 @@ export function createHud(root, actions) {
       guides.clear();
       playing = game;
       $('#day').textContent = game.level.name;
-      $('#kids').innerHTML = game.kids.map((k) => `<button class="kid" style="--c:${k.def.color}"><b>${k.def.name}</b><em></em></button>`).join('');
+      $('#kids').innerHTML = game.kids.map((k) => `<button class="kid" style="--c:${k.def.color}"><img class="face" src="./assets/art/portrait-${k.def.id}.jpg" alt="" onerror="this.remove()"><span><b>${k.def.name}</b><em></em></span></button>`).join('');
       kidButtons = [...play.querySelectorAll('.kid')];
       kidButtons.forEach((b, i) => onPress(b, () => actions.select(i)));
       $('#toasts').innerHTML = '';

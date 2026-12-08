@@ -160,7 +160,7 @@ button.locked { opacity: .5; }
 .locked-full { opacity: .75; background: #d8c28f; }
 .town { display: flex; flex-direction: column; align-items: center; padding: 12px; }
 .town b { font: bold 18px Georgia, serif; }
-.web { position: relative; width: 100%; max-width: 420px; aspect-ratio: 4 / 5; margin: 6px auto; border: 2px solid #8a6335; border-radius: 12px; background: radial-gradient(circle at 30% 20%, #f3dfae, #d9b878); }
+.web { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; background-size: cover; background-position: center; margin: 6px auto; border: 2px solid #8a6335; border-radius: 12px; background-color: #d9b878; background-image: radial-gradient(circle at 30% 20%, #f3dfae, #d9b878); }
 .web svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .web line { stroke: #8a6335; stroke-width: 3; stroke-dasharray: 3 6; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .6; }
 .web line.walked { stroke-dasharray: none; stroke-width: 4; opacity: 1; }
@@ -282,3 +282,17 @@ button.locked { opacity: .5; }
 .keys dd .ic { width: 20px; height: 20px; vertical-align: -5px; }
 dt .ic { width: 20px; height: 20px; vertical-align: -5px; }
 @media (max-width: 420px), (max-height: 700px) { #act b { height: 38px; } #act b .ic { width: 38px; height: 38px; } }
+
+/* Painted art: faces, scenes, title backdrop */
+.who.pic { color: transparent; background-size: cover; background-position: center; box-shadow: 0 0 0 2px var(--c); width: 20px; height: 20px; margin: 0 3px; vertical-align: -4px; }
+.kid { flex-direction: row; gap: 4px; }
+.kid > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.kid .face { width: 28px; height: 28px; border-radius: 50%; flex: none; border: 2px solid var(--c); object-fit: cover; }
+.kid.on .face { border-color: #fff; }
+.scene { display: block; width: calc(100% + 28px); margin: -18px -14px 8px; border-radius: 11px 11px 0 0; max-height: 300px; object-fit: cover; object-position: center 30%; }
+.roster .mug { width: 34px; height: 34px; border-radius: 50%; float: left; margin: 0 8px 2px -2px; border: 3px solid var(--c); object-fit: cover; }
+.roster li::after { content: ''; display: block; clear: both; }
+.cast { background-size: cover; background-position: center; font-size: 0; }
+.cast small { font-size: 11px; }
+#screen.solid:has(.titlescreen) { background: linear-gradient(rgba(43, 26, 58, .35), rgba(43, 26, 58, .6)), url(./assets/art/title.jpg) center / cover, linear-gradient(#2b1a3a 0%, #7a3b1c 45%, #e9a24a 78%, #f5d9a0 100%); }
+.titlescreen { text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }

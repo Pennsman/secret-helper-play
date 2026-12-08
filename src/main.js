@@ -1,12 +1,12 @@
 // Wires input, the simulation, the 3D view, the menus and the saved stars together.
-import { createGame } from './sim/game.js?v=120e86f';
-import { CAMPAIGN } from './levels/index.js?v=120e86f';
-import { resolve, inDemo } from './sim/campaign.js?v=120e86f';
-import { createView } from './render/view.js?v=120e86f';
-import { createHud } from './ui/hud.js?v=120e86f';
-import { createAudio } from './ui/audio.js?v=120e86f';
-import * as menus from './ui/menus.js?v=120e86f';
-import * as purchase from './ui/purchase.js?v=120e86f';
+import { createGame } from './sim/game.js?v=5a93771';
+import { CAMPAIGN } from './levels/index.js?v=5a93771';
+import { resolve, inDemo, cheat } from './sim/campaign.js?v=5a93771';
+import { createView } from './render/view.js?v=5a93771';
+import { createHud } from './ui/hud.js?v=5a93771';
+import { createAudio } from './ui/audio.js?v=5a93771';
+import * as menus from './ui/menus.js?v=5a93771';
+import * as purchase from './ui/purchase.js?v=5a93771';
 
 const SAVE = 'secrethelper.save.v2';
 const OLD_SAVE = 'secretkeepers.save.v2'; // from before the game was renamed
@@ -135,7 +135,20 @@ const actions = {
 
 const hud = createHud(document.getElementById('ui'), actions);
 view.load(game);
-purchase.verify(); // in the store app, the store decides who owns the game
+purchase.verify();
+// Owner cheat: open every town and mission for this visit. On localhost ?unlock is enough; anywhere else it needs the secret
+// (?unlock=<phrase>), checked against a hash so the phrase itself is not in the code.
+(async () => {
+  const q = new URLSearchParams(location.search).get('unlock');
+  if (q === null) return;
+  let ok = purchase.local();
+  if (!ok && q && crypto?.subtle) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(q));
+    ok = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('') === '5b65983daeb9d8627cb8a4514e12d8784468c36850e5caa35f289c6dfc95b719';
+  }
+  if (!ok) return;
+  cheat.on = true; purchase.unlockAll(); actions.home();
+})(); // in the store app, the store decides who owns the game
 actions.home();
 
 // The win party before the result screen: a few seconds, or until a tap or key skips it.

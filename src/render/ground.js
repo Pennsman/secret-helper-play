@@ -1,6 +1,6 @@
 // What lies on the floor: loose, noisy patches, the framing of fine floors, and small clutter.
-import { CELL } from './mat.js?v=120e86f';
-import { shade } from './geo.js?v=120e86f';
+import { CELL } from './mat.js?v=5a93771';
+import { shade } from './geo.js?v=5a93771';
 
 const pickFrom = (r, list) => list[Math.floor(r() * list.length)];
 

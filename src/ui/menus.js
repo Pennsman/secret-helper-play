@@ -1,14 +1,18 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=120e86f';
-import { CAMPAIGN } from '../levels/index.js?v=120e86f';
-import * as rules from '../sim/campaign.js?v=120e86f';
-import { parFor } from '../sim/game.js?v=120e86f';
-import { pic } from './icons.js?v=120e86f';
+import { KIDS } from '../sim/kids.js?v=5a93771';
+import { CAMPAIGN } from '../levels/index.js?v=5a93771';
+import * as rules from '../sim/campaign.js?v=5a93771';
+import { parFor } from '../sim/game.js?v=5a93771';
+import { pic } from './icons.js?v=5a93771';
 
 const lock = pic('padlock', '🔒');
 
 export const kidDef = (id) => KIDS.find((k) => k.id === id);
-export const badge = (id) => `<i class="who" style="background:${kidDef(id).color}" title="${kidDef(id).name}">${kidDef(id).name[0]}</i>`;
+// The painted faces (assets/art, made by tools/gen_art.py). The colour ring keeps the colour coding.
+export const face = (id) => `./assets/art/portrait-${id}.jpg`;
+export const badge = (id) => `<i class="who pic" style="--c:${kidDef(id).color};background-color:${kidDef(id).color};background-image:url(${face(id)})" title="${kidDef(id).name}">${kidDef(id).name[0]}</i>`;
+// A painted scene at the top of a screen, hidden if the file is missing.
+const scene = (name) => `<img class="scene" src="./assets/art/${name}.jpg" alt="" onerror="this.remove()">`;
 export const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const starText = (n) => `<span class="starline">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
 const button = (act, arg, label, cls = '') => `<button class="${cls}" data-act="${act}"${arg === null ? '' : ` data-arg="${arg}"`}>${label}</button>`;
@@ -38,7 +42,7 @@ const switches = (on) => `${button('audio', 'music', `Music: ${on.music ? 'on' :
 
 export function title(stars, on) {
   const started = Object.keys(stars).length > 0;
-  const cast = KIDS.map((k, i) => `<i class="cast" style="--c:${k.color};--d:${i * 0.25}s" title="${k.name}">${k.name[0]}<small>${k.name}</small></i>`).join('');
+  const cast = KIDS.map((k, i) => `<i class="cast" style="--c:${k.color};--d:${i * 0.25}s;background-image:url(${face(k.id)})" title="${k.name}"><small>${k.name}</small></i>`).join('');
   return `<div class="sun"></div>
     <p class="kicker">A game of quiet kindness</p>
     <h1><span>Secret</span> Helper</h1>
@@ -50,7 +54,7 @@ export function title(stars, on) {
 }
 
 export function how() {
-  const roster = KIDS.map((k) => `<li style="--c:${k.color}"><b>${k.name}</b> ${k.perk} <u>${k.ability.name}:</u> ${k.ability.help}</li>`).join('');
+  const roster = KIDS.map((k) => `<li style="--c:${k.color}"><img class="mug" src="${face(k.id)}" alt=""><b>${k.name}</b> ${k.perk} <u>${k.ability.name}:</u> ${k.ability.help}</li>`).join('');
   return `<h1>How to play</h1>${controls}<h2>The helpers</h2><ul class="roster">${roster}</ul>
     <div class="row center">${button('home', null, 'Back')}</div>`;
 }
@@ -105,7 +109,7 @@ export function town(stars, townIndex, placeId) {
     return button('brief', m.id, label, `mission${s.open ? '' : ' locked'}`);
   }).join('');
   return `<h1>${t.name}</h1><p class="blurb">${t.blurb}</p><p class="tally">★ ${rules.townStars(t, stars)} / ${rules.townMissions(t).length * 3}</p>
-    <div class="web"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${roads}</svg>${places}</div>
+    <div class="web" style="background-image:url(./assets/art/town-${t.id}.jpg)"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${roads}</svg>${places}</div>
     <h2>${chosen.name}</h2><div class="stack">${missions}</div>
     <div class="row center">${button('road', null, 'Back to the road')}</div>`;
 }
@@ -114,7 +118,7 @@ export function briefing(level, best) {
   const join = level.join ? `<p class="join" style="--c:${kidDef(level.join).color}"><b>${kidDef(level.join).name} joins the crew.</b> ${kidDef(level.join).perk}</p>` : '';
   const chores = level.tasks.map((id) => `<li>${level.map.tasks[id].name}</li>`).join('');
   const team = KIDS.filter((k) => level.kids.includes(k.id)).map((k) => `<li style="--c:${k.color}"><b>${k.name}</b> <u>${k.ability.name}:</u> ${k.ability.help}</li>`).join('');
-  return `<h1>${level.name}</h1>${starText(best)}
+  return `${scene(`splash-${level.id}`)}<h1>${level.name}</h1>${starText(best)}
     ${level.story ? `<p>${level.story}</p>` : ''}${join}
     <p class="verse">${level.intro}</p>
     <h2>Chores</h2><ul class="chorelist">${chores}<li><b>Then get everyone back out to the hideout</b></li></ul>
@@ -191,7 +195,7 @@ export function result(game, news, next, locked = false) {
       <div class="row center">${button('restart', null, 'Try again', 'primary')}${button('leave', null, 'Back')}</div>`;
   }
   const { par } = game;
-  return `<h1>All done, and nobody knows!</h1><p class="stars">${[0, 1, 2].map((i) => `<span class="${i < o.stars ? 'got' : 'miss'}" style="--i:${i}">${i < o.stars ? '★' : '☆'}</span>`).join('')}</p>
+  return `${scene('splash-together')}<h1>All done, and nobody knows!</h1><p class="stars">${[0, 1, 2].map((i) => `<span class="${i < o.stars ? 'got' : 'miss'}" style="--i:${i}">${i < o.stars ? '★' : '☆'}</span>`).join('')}</p>
     <p>★ Chores done, everyone out<br>${game.caughtCount === 0 ? '★' : '☆'} Never caught (${game.caughtCount} ${game.caughtCount === 1 ? 'time' : 'times'})<br>${o.time <= par ? '★' : '☆'} Under ${clockText(par)} (you took ${clockText(o.time)})</p>
     ${news.length ? `<ul class="news">${news.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
     <p class="verse">“Thy Father which seeth in secret shall reward thee.” <span>Matthew 6:4</span></p>

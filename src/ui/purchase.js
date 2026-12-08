@@ -84,4 +84,5 @@ export async function restore() {
 }
 
 // For tests and the browser console: put the game back to the free demo.
+export function unlockAll() { owns = true; } // this visit only, never saved
 export function reset() { owns = false; storage.set(false); }
