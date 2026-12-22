@@ -1,13 +1,15 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=d990b70';
-import { kidModel, npcModel, itemModel } from './characters.js?v=d990b70';
-import { materials, label, parchment, NIGHT } from './mat.js?v=d990b70';
-import { createNight, handLamp } from './night.js?v=d990b70';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=d990b70';
-import { heaps, piles } from '../sim/sweep.js?v=d990b70';
-import { Builder } from './geo.js?v=d990b70';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=d990b70';
+import { buildHouse } from './house.js?v=2af3a41';
+import { kidModel, npcModel, itemModel } from './characters.js?v=2af3a41';
+import { materials, label, parchment, NIGHT, AIR } from './mat.js?v=2af3a41';
+import { buildSurroundings } from './surroundings.js?v=2af3a41';
+import { createFx } from './fx.js?v=2af3a41';
+import { createNight, handLamp } from './night.js?v=2af3a41';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=2af3a41';
+import { heaps, piles } from '../sim/sweep.js?v=2af3a41';
+import { Builder } from './geo.js?v=2af3a41';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=2af3a41';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;
@@ -15,16 +17,17 @@ const PITCH = (36 * Math.PI) / 180; // close to true isometric
 const BACK = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
 const RIGHT = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW));
 const UPWARD = new THREE.Vector3().crossVectors(BACK, RIGHT);
-const ACROSS = 12.5; // tiles across a portrait screen at zoom 1
+const ACROSS = 10.6; // tiles across a portrait screen at zoom 1
 const DOWN = 11.5; // at least this many units high on a wide screen
+const LEAD = 0.9; // how far the view looks ahead of a child on the move, in tiles
 const NAME_REACH = 1.25; // a grown-up is named within this share of how far they see
 const NAME_TIME = 2.5; // seconds a child's name stays up after switching to them
 
 const RAYS = 56;
 const LIGHT = {
-  morning: { sky: '#fff4e0', ground: '#a98262', sun: '#ffe6bd', power: 2.15, ambient: 1.72, from: [-0.38, 0.78, 0.5] },
-  noon: { sky: '#fdf8ee', ground: '#ab8c6c', sun: '#fff5e2', power: 2.2, ambient: 1.78, from: [-0.22, 0.9, 0.36] },
-  evening: { sky: '#f6d5c4', ground: '#7d5a70', sun: '#ffb468', power: 2.35, ambient: 1.5, from: [-0.55, 0.6, 0.5] },
+  morning: { sky: '#fff4e0', ground: '#a98262', sun: '#ffdfa8', power: 2.75, ambient: 1.55, from: [-0.38, 0.78, 0.5] },
+  noon: { sky: '#fdf8ee', ground: '#ab8c6c', sun: '#fff0d2', power: 2.7, ambient: 1.6, from: [-0.22, 0.9, 0.36] },
+  evening: { sky: '#f6d5c4', ground: '#7d5a70', sun: '#ffac5c', power: 2.9, ambient: 1.42, from: [-0.55, 0.6, 0.5] },
   // Dark places: moonlight, kept bright enough to read on a phone out of doors.
   night: { sky: '#a6bcf4', ground: '#5c4e74', sun: '#b4c8ff', power: 1.05, ambient: 1.18, from: [-0.3, 0.8, 0.45] },
 };
@@ -185,12 +188,17 @@ function tint(m, color, near, far) {
 
 export function createView(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // Shadows are redrawn every other frame: hard to notice, and it saves a phone much work.
   renderer.shadowMap.autoUpdate = false;
   let frames = 0;
+  // How finely everything is drawn. The page lowers this on a phone that cannot keep up (see quality.js).
+  const TIERS = [{ ratio: 1, shadow: 1024, every: 3 }, { ratio: 1.35, shadow: 1024, every: 2 }, { ratio: 1.75, shadow: 2048, every: 2 }, { ratio: 2.25, shadow: 2048, every: 2 }];
+  let tier = 2;
+  let sun = null;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[tier].ratio));
+  // The parts of the screen the controls lie over, in pixels: what matters is kept between them.
+  const inset = { top: 0, bottom: 0 };
   container.appendChild(renderer.domElement);
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 220);
@@ -216,11 +224,14 @@ export function createView(container) {
   let lights = [];
   let box; // the corners of everything built, for the overview
   let clock = 0;
+  let fx;
+  let opened = 0; // seconds since the level was shown
+  const ahead = new THREE.Vector3();
   const focus = new THREE.Vector3();
   let span = ACROSS; // width of the view in world units
   const settings = { zoom: 1, overview: false, hearing: false };
 
-  // The 3D view fills its container: the space left between the top and bottom controls.
+  // The 3D view fills the whole screen; the controls float over it.
   const size = { w: 1, h: 1 };
   function frame() {
     const w = span;
@@ -229,7 +240,7 @@ export function createView(container) {
     camera.right = w / 2;
     camera.top = h / 2;
     camera.bottom = -h / 2;
-    camera.position.copy(focus).addScaledVector(BACK, 90);
+    camera.position.copy(focus).addScaledVector(BACK, 90).addScaledVector(UPWARD, ((inset.top - inset.bottom) / 2) * (w / size.w));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     // Labels and markers keep a readable size on screen at any zoom.
@@ -249,12 +260,33 @@ export function createView(container) {
         .addScaledVector(BACK, middle.dot(BACK));
       return { goal, wide: Math.max(hi[0] - lo[0], (hi[1] - lo[1]) * aspect) * 1.04 };
     }
-    // Follow the active kid. Near the edges the view stops sliding, so less is wasted on bare parchment.
+    // Follow the active kid, a little ahead of where they are going.
     const k = game.active();
-    const wide = Math.max(ACROSS, DOWN * aspect) * settings.zoom;
+    // When all is won the view comes in close on the celebration.
+    const wide = Math.max(ACROSS, DOWN * aspect) * (game.over?.won ? 0.62 : settings.zoom);
+    const tx = k.x + ahead.x;
+    const tz = k.z + ahead.z;
     const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
-    const edge = Math.min(5.2, wide * 0.38);
-    return { goal: new THREE.Vector3(clamp(k.x, edge, W - edge), 0.6, clamp(k.z, edge, H - edge)), wide };
+    const edge = Math.min(4, wide * 0.36);
+    return { goal: new THREE.Vector3(clamp(tx, edge, W - edge), 0.6, clamp(tz, edge, H - edge)), wide };
+  }
+
+  function setQuality(next) {
+    next = Math.max(0, Math.min(TIERS.length - 1, next));
+    if (next === tier) return;
+    tier = next;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[tier].ratio));
+    if (sun && sun.shadow.mapSize.x !== TIERS[tier].shadow) {
+      sun.shadow.mapSize.setScalar(TIERS[tier].shadow);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    resize();
+  }
+
+  function setInsets(top, bottom) {
+    inset.top = top;
+    inset.bottom = bottom;
   }
 
   function resize() {
@@ -312,6 +344,7 @@ export function createView(container) {
       if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); }
       else if (o.material?.userData?.own) {
         if (o.material.userData.ownMap) o.material.map.dispose();
+        if (o.material.userData.shore) o.material.userData.shore.dispose();
         o.material.dispose();
       }
       if (o.isInstancedMesh) o.dispose();
@@ -455,22 +488,27 @@ export function createView(container) {
     scene.background = parchment(name);
     const sky = new THREE.HemisphereLight(light.sky, light.ground, light.ambient);
     scene.add(sky);
-    const sun = new THREE.DirectionalLight(light.sun, light.power);
+    sun = new THREE.DirectionalLight(light.sun, light.power);
     const reach = Math.hypot(W, H) / 2 + 2;
     sun.position.set(...light.from).normalize().multiplyScalar(reach + 20).add(new THREE.Vector3(W / 2, 0, H / 2));
     sun.target.position.set(W / 2, 0, H / 2);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(TIERS[tier].shadow);
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 2 + 40 });
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.025;
-    sun.shadow.intensity = 0.82;
+    sun.shadow.intensity = 0.86;
     scene.add(sun, sun.target);
     // Layer 1 holds whatever must be drawn over everything else (see update).
     lights = [sky, sun];
     for (const l of lights) l.layers.enable(1);
     parts = buildHouse(scene, game);
     night = createNight(scene, game, renderer);
+    const { theme } = parts.survey;
+    buildSurroundings(scene, parts.survey, game.map, parchment(name), game.grid.dark);
+    AIR.uClouds.value = game.grid.dark || theme.style === 'cave' ? 0 : 0.13;
+    fx = createFx(scene, { dark: game.grid.dark, light: name, theme, water: parts.water,
+      embers: game.grid.lights.map((l) => ({ x: l.x + 0.5, y: l.fixed ? 0.95 : 1.45, z: l.z + 0.5, on: () => l.on })) });
     names = [];
     scene.traverse((o) => { if (o.userData.floorName) names.push(o); });
 
@@ -484,7 +522,7 @@ export function createView(container) {
       const cone = (s) => new THREE.ConeGeometry(0.2 * s, 0.38 * s, 4).rotateX(Math.PI);
       const arrow = new THREE.Mesh(mergeFlat([
         { geometry: cone(1.38), color: '#fff8e4', inside: true },
-        { geometry: cone(1), color: k.def.color },
+        { geometry: cone(1).toNonIndexed(), color: k.def.color, facets: true },
       ]), flat({ vertexColors: true, depthTest: false }));
       arrow.renderOrder = 17;
       // A faint second ring shows through whatever the child has gone behind.
@@ -541,9 +579,12 @@ export function createView(container) {
     reachRing = new THREE.Mesh(flatRing(0.965, 1, 72), flat({ color: '#ffffff', opacity: 0.85 }));
     reachRing.renderOrder = 5;
     scene.add(reachRing);
+    ahead.set(0, 0, 0);
+    opened = 0;
     const opening = aimCamera();
     focus.copy(opening.goal);
-    span = opening.wide;
+    // Begin a little way off and settle in.
+    span = opening.wide * (settings.overview ? 1 : 1.5);
     frame();
     night.update(0);
     frames = 0;
@@ -584,6 +625,7 @@ export function createView(container) {
 
   function noise(e) {
     if (!scene) return;
+    if (e.kind === 'clatter') fx.clack(e.x, e.z);
     const color = e.kind === 'meow' ? '#1f9a3c' : e.kind === 'bark' ? '#e8490c' : e.kind === 'clatter' ? '#7432c0' : '#1273c8';
     const reach = Array.from({ length: PULSE_RAYS }, (_, i) => reachAlong(e.x, e.z, (i / PULSE_RAYS) * Math.PI * 2, e.radius));
     const geometry = new THREE.BufferGeometry();
@@ -629,7 +671,12 @@ export function createView(container) {
 
   function animate(model, x, z, dir, moving, speed, dt) {
     model.root.position.set(x, 0, z);
-    model.root.rotation.y = -dir;
+    // Turn smoothly the short way round.
+    const goal = -dir;
+    if (model.facing === undefined) model.facing = goal;
+    const off = ((goal - model.facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    model.facing += off * (1 - Math.exp(-dt * 17));
+    model.root.rotation.y = model.facing;
     model.phase = moving ? model.phase + dt * speed : 0;
   }
 
@@ -652,7 +699,7 @@ export function createView(container) {
       pos.lerpVectors(m.hop.from, goal, t * t * (3 - 2 * t));
       pos.y += Math.sin(t * Math.PI) * 0.55;
       squash = t < 0.18 ? 0.82 : t > 0.82 ? 0.86 : 1.08;
-      if (t >= 1) m.hop = null;
+      if (t >= 1) { m.hop = null; fx.land(goal.x, goal.y, goal.z); }
     }
     m.at = pos;
     // If what she works at stands between her and the camera, draw her over it.
@@ -822,9 +869,13 @@ export function createView(container) {
   function update(dt) {
     if (!scene) return;
     clock += dt;
+    opened += dt;
+    AIR.uTime.value = clock;
     const active = game.active();
     const bob = Math.sin(clock * 4) * 0.1;
 
+    const lead = active.moving && !settings.overview ? LEAD : 0;
+    ahead.lerp(held.set(Math.cos(active.dir) * lead, 0, Math.sin(active.dir) * lead), 1 - Math.exp(-dt * 2.2));
     // Camera first, so labels and toScreen agree with what is drawn this frame.
     const want = aimCamera();
     // Somebody has just spotted a kid: the view pushes in 10% for the moment, then eases back.
@@ -833,7 +884,7 @@ export function createView(container) {
     want.wide *= punch;
     const ease = 1 - Math.exp(-dt * (startled || punch < 0.995 ? 14 : 6));
     focus.lerp(want.goal, ease);
-    span += (want.wide - span) * ease;
+    span += (want.wide - span) * (opened < 1.6 ? 1 - Math.exp(-dt * 2.6) : ease);
     frame();
     // How much to enlarge people and markers when the view is pulled far back.
     const grow = Math.min(2.6, Math.max(1, (span / size.w) * 30));
@@ -843,7 +894,8 @@ export function createView(container) {
 
     game.kids.forEach((k, i) => {
       const m = kids[i];
-      animate(m, k.x, k.z, k.dir, k.moving, k.scuttle ? 11.2 : k.dash > 0 ? 17 : k.sneaking ? 7 : 14, dt);
+      // Before anyone sets out they face the player, so their faces are seen.
+      animate(m, k.x, k.z, !game.started && !k.moving && k.dir === -Math.PI / 2 ? 0.72 : k.dir, k.moving, k.scuttle ? 11.2 : k.dash > 0 ? 17 : k.sneaking ? 7 : 14, dt);
       const { pos, squash, tile: onWall } = stand(k, m, dt);
       const lift = pos.y;
       m.root.visible = !k.hidden;
@@ -854,6 +906,7 @@ export function createView(container) {
       m.pose({
         clock, phase: m.phase, moving: k.moving, run: k.dash > 0, jog: !k.sneaking, crouch: k.sneaking || k.scuttle || onWall === 'o' || k.duck > 0, air: !!m.hop,
         reach: !!(k.working && k.perch), work: !!k.working, carry: k.carried.length > 0,
+        cheer: !k.moving && (!!game.over?.won || clock < (m.cheerUntil || 0)),
       });
       m.ring.visible = !k.hidden;
       m.ring.position.set(pos.x, lift + 0.06, pos.z);
@@ -866,6 +919,7 @@ export function createView(container) {
       const perPixel = span / size.w;
       m.tag.position.set(pos.x, lift + m.height * m.root.scale.y + 14 * perPixel + 0.08, pos.z);
       // A child's own name shows for a moment when they are taken in hand.
+      if (k.dash > 0 && k.moving) fx.dash(k.x, k.z, k.dir);
       if (k.active && i !== chosen) { chosen = i; m.named = clock + NAME_TIME; }
       fade(m.tag, !k.hidden && k.active && clock < (m.named || 0), dt);
       m.arrow.visible = k.active && !k.hidden;
@@ -1050,15 +1104,33 @@ export function createView(container) {
     }
     rings = rings.filter((r) => r.userData.age < 0.75);
 
-    parts.animate(clock);
     parts.plants.update(clock, dt, game, camera);
     parts.devices.update(dt);
     night.update(clock);
 
     aimDot.visible = hovering && active.id === 'dalia' && !active.hidden;
     if (hovering && onGround() && aimDot.visible) aimDot.position.set(aim.x, 0.09, aim.z);
-    if (frames++ % 2 === 0) renderer.shadowMap.needsUpdate = true;
+    fx.update(dt, focus, (size.w / span) * renderer.getPixelRatio());
+    if (frames++ % TIERS[tier].every === 0) renderer.shadowMap.needsUpdate = true;
     draw();
+  }
+
+  // What the game reports, as something to see.
+  function effect(e) {
+    if (!scene || !game) return;
+    const k = game.active();
+    const fx3 = [k.x + Math.cos(k.dir) * 0.55, k.perch ? 1.5 : 0.75, k.z + Math.sin(k.dir) * 0.55];
+    const me = kids[game.kids.indexOf(k)];
+    if (e.type === 'task') { fx.cheer(k.x, me.at?.y || 0, k.z, true); me.cheerUntil = clock + 0.9; return; }
+    if (e.type === 'step') { fx.cheer(k.x, me.at?.y || 0, k.z); return; }
+    if (e.type !== 'sound') return;
+    if (e.name === 'step') fx.step(k.x, k.z, k.dir, e.surface, e.heavy);
+    else if (e.name === 'work') fx.work(...fx3, e.verb);
+    else if (e.name === 'sweep') fx.work(fx3[0], 0.15, fx3[2], 'sweep');
+    else if (e.name === 'pick' || e.name === 'unlock') fx.lift(...fx3);
+    else if (e.name === 'drop') fx.land(fx3[0], 0, fx3[2]);
+    else if (e.name === 'hide') fx.rustle(k.x, k.z);
+    else if (e.name === 'snuff') fx.smoke(...fx3);
   }
 
   const projected = new THREE.Vector3();
@@ -1068,7 +1140,8 @@ export function createView(container) {
   }
 
   return {
-    renderer, settings, load, update, noise, toScreen, pick, hover,
+    renderer, settings, load, update, noise, effect, toScreen, pick, hover, setQuality, setInsets, inset,
+    get quality() { return tier; },
     yaw: YAW,
     aim: () => (hovering ? { x: aim.x, z: aim.z } : null),
     npcHeight: (i) => npcs[i].height * npcs[i].root.scale.y,

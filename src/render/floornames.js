@@ -1,7 +1,7 @@
 // Room names, lettered flat on the floor of the room they name.
 import * as THREE from 'three';
 
-const TALL = 0.95; // height of the lettering in tiles
+const TALL = 0.72; // height of the lettering in tiles
 const OPEN = '.,wh*';
 
 function lettering(text, dark) {
@@ -14,8 +14,8 @@ function lettering(text, dark) {
   g.font = font;
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = 10;
-  g.strokeStyle = dark ? 'rgba(20,16,40,.75)' : 'rgba(255,240,205,.8)';
+  g.lineWidth = 7;
+  g.strokeStyle = dark ? 'rgba(20,16,40,.7)' : 'rgba(255,240,205,.5)';
   g.strokeText(text, 12, 45);
   g.fillStyle = dark ? '#d8ccaa' : '#4a2a10';
   g.fillText(text, 12, 45);
@@ -90,7 +90,7 @@ export function floorNames(map, heights, dark) {
     const texture = lettering(room.name, dark);
     const ratio = texture.image.width / texture.image.height;
     const spot = place(room, ratio, cost, walled, taken);
-    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: dark ? 0.7 : 0.78, toneMapped: false });
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: dark ? 0.62 : 0.6, toneMapped: false });
     material.userData.own = true;
     material.userData.ownMap = true;
     const geometry = new THREE.PlaneGeometry(spot.long, spot.tall).rotateX(-Math.PI / 2);

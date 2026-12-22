@@ -1,17 +1,21 @@
 // Wires input, the simulation, the 3D view, the menus and the saved stars together.
-import { createGame } from './sim/game.js?v=d990b70';
-import { CAMPAIGN } from './levels/index.js?v=d990b70';
-import { resolve, inDemo, cheat } from './sim/campaign.js?v=d990b70';
-import { createView } from './render/view.js?v=d990b70';
-import { createHud } from './ui/hud.js?v=d990b70';
-import { createAudio } from './ui/audio.js?v=d990b70';
-import * as menus from './ui/menus.js?v=d990b70';
-import * as purchase from './ui/purchase.js?v=d990b70';
+import { createGame } from './sim/game.js?v=2af3a41';
+import { CAMPAIGN } from './levels/index.js?v=2af3a41';
+import { resolve, inDemo, cheat } from './sim/campaign.js?v=2af3a41';
+import { createView } from './render/view.js?v=2af3a41';
+import { createHud } from './ui/hud.js?v=2af3a41';
+import { createAudio } from './ui/audio.js?v=2af3a41';
+import * as menus from './ui/menus.js?v=2af3a41';
+import * as purchase from './ui/purchase.js?v=2af3a41';
+import { createQuality } from './render/quality.js?v=2af3a41';
+import { settings, toggle, buzz } from './ui/settings.js?v=2af3a41';
 
 const SAVE = 'secrethelper.save.v2';
 const OLD_SAVE = 'secretkeepers.save.v2'; // from before the game was renamed
 const view = createView(document.getElementById('stage'));
 const audio = createAudio();
+const quality = createQuality(view);
+quality.saver(settings.saver);
 const keys = new Set();
 let stars = load();
 let game = createGame(resolve(CAMPAIGN, CAMPAIGN.prologue.missions[0].id));
@@ -37,7 +41,6 @@ function save() {
 function menu(html, options = {}) {
   endParty();
   mode = 'menu';
-  view.settings.overview = true;
   audio.mood('menu');
   hud.leaveMission();
   hud.release();
@@ -47,11 +50,18 @@ function menu(html, options = {}) {
 const actions = {
   home() { menu(menus.title(stars, audio.on), { cover: true }); },
   how() { menu(menus.how()); },
-  road() { confirmReset = false; missionId = null; menu(menus.road(stars, false, purchase.owned())); },
+  road() { missionId = null; menu(menus.road(stars, purchase.owned())); },
+  settings() { confirmReset = false; menu(menus.options(audio.on, false)); },
+  option(which) {
+    toggle(which);
+    if (which === 'saver') quality.saver(settings.saver);
+    if (which === 'buzz') buzz('pick');
+    menu(menus.options(audio.on, false), { keepScroll: true });
+  },
   reset() {
     if (confirmReset) { stars = {}; save(); placeId = null; }
     confirmReset = !confirmReset;
-    menu(menus.road(stars, confirmReset, purchase.owned()), { keepScroll: true });
+    menu(menus.options(audio.on, confirmReset), { keepScroll: true });
   },
   town(index) {
     if (!purchase.owned()) return actions.unlock();
@@ -78,13 +88,13 @@ const actions = {
   },
   gate(answer) { if (+answer === gateAnswer) actions.buy(); else actions.ask(true); },
   async buy() {
-    menu(`<h1>One moment…</h1>`);
+    menu('<h1 class="wait">One moment…</h1>');
     const result = await purchase.buy();
     if (result === 'ok') menu(menus.thanks());
     else actions.unlock({ cancelled: 'Nothing was bought.', unavailable: 'The full game is sold in the Android and iPhone apps.' }[result] || 'The store could not finish that. Nothing was charged. Please try again.');
   },
   async restore() {
-    menu(`<h1>One moment…</h1>`);
+    menu('<h1 class="wait">One moment…</h1>');
     if (await purchase.restore()) menu(menus.thanks(true));
     else actions.unlock('No earlier purchase was found for this account.');
   },
@@ -124,12 +134,12 @@ const actions = {
   help() { if (mode === 'play') { mode = 'pause'; hud.release(); hud.screen(menus.pause(audio.on, game.active().def)); } else actions.resume(); },
   select(i) { if (mode === 'play') game.select(i); },
   ability(aim = null) { if (mode === 'play') game.ability(aim); },
-  // The pause and title screens carry the two switches, which show how they stand.
+  // The pause and settings screens carry the switches, which show how they stand.
   audio(which) {
     audio.wake();
     audio.toggle(which);
     if (mode === 'pause') hud.screen(menus.pause(audio.on, game.active().def), { keepScroll: true });
-    else menu(menus.title(stars, audio.on), { keepScroll: true, cover: true });
+    else menu(menus.options(audio.on, false), { keepScroll: true });
   },
 };
 
@@ -185,6 +195,7 @@ function finished() {
   }
   hud.release();
   audio.play({ name: game.over.won ? 'win' : 'lose' });
+  buzz(game.over.won ? 'win' : 'caught');
   // The last demo mission leads to the sales page instead of the next mission.
   const html = menus.result(game, news, next, !!next && locked(next));
   if (!game.over.won) { hud.screen(html); return; }
@@ -225,6 +236,15 @@ addEventListener('blur', away);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { away(); audio.sleep(); } else audio.wake();
 });
+// A phone may take the 3D picture away while the game is in the background; build it again.
+view.renderer.domElement.addEventListener('webglcontextrestored', () => { if (mode !== 'menu') view.load(game); });
+// Android's back button (in the store app) and the browser's: step back instead of leaving.
+function goBack() {
+  if (mode === 'play') actions.help();
+  else if (mode === 'pause') actions.resume();
+  else if (mode === 'menu') document.querySelector('#screen .round')?.click();
+}
+window.Capacitor?.Plugins?.App?.addListener?.('backButton', goBack);
 // Phones only allow sound after a touch.
 addEventListener('pointerdown', () => audio.wake());
 addEventListener('pointerup', () => audio.wake());
@@ -285,12 +305,13 @@ function readInput() {
 
 function drainEvents() {
   for (const e of game.events.splice(0)) {
+    view.effect(e);
     if (e.type === 'noise') view.noise(e);
     else if (e.type === 'sound') audio.play(e, game.active());
     else if (e.type === 'toast') hud.toast(e.text);
-    else if (e.type === 'step') { hud.step(e, view); audio.play({ name: 'step-done' }); }
-    else if (e.type === 'task') hud.chore(e, game, view);
-    else if (e.type === 'caught') { mode = 'caught'; hud.release(); hud.screen(menus.caught(e)); }
+    else if (e.type === 'step') { hud.step(e, view); buzz('step'); audio.play({ name: 'step-done' }); }
+    else if (e.type === 'task') { hud.chore(e, game, view); buzz('done'); }
+    else if (e.type === 'caught') { mode = 'caught'; buzz('caught'); hud.release(); hud.screen(menus.caught(e)); }
     else if (e.type === 'over') finished();
   }
 }
@@ -299,18 +320,30 @@ let last = performance.now();
 function step(dt) {
   if (mode === 'play') { game.update(dt, readInput()); audio.update(game, dt); }
   drainEvents();
+  // Behind a full page nothing is drawn: it saves the battery.
+  if (mode === 'menu') return;
   view.update(dt);
-  if (mode !== 'menu') hud.update(game, view);
+  hud.update(game, view);
 }
+let odd = false;
 function frame(now) {
+  requestAnimationFrame(frame);
+  // Battery saver: every other frame.
+  odd = !odd;
+  if (quality.saving && odd) return;
+  if (mode === 'play') quality.frame(now - last);
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   step(dt);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-document.getElementById('loading')?.remove();
+const loading = document.getElementById('loading');
+if (loading) {
+  loading.removeAttribute('id'); // the start-up error report looks for it by name
+  loading.className = 'loaded';
+  setTimeout(() => loading.remove(), 500);
+}
 // Handle for debugging and automated checks.
 // Developer handle for the console: only on this computer, never on a published page.
 if (purchase.local()) window.secretHelper = { get game() { return game; }, get mode() { return mode; }, get stars() { return stars; }, campaign: CAMPAIGN, view, actions, keys, step, purchase };

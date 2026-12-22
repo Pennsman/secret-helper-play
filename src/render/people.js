@@ -2,9 +2,9 @@
 //
 // Proportions are those of a storybook, not a doll: a child is about three and a half heads
 // tall and a grown-up four and a half, with elbows and knees that bend.
-import { rng } from './mat.js?v=d990b70';
-import { shade } from './geo.js?v=d990b70';
-import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=d990b70';
+import { rng } from './mat.js?v=2af3a41';
+import { shade } from './geo.js?v=2af3a41';
+import { figure, loft, sheet, tube, slice, ringAt, mix } from './rig.js?v=2af3a41';
 
 const GOLD = '#e2ad42';
 const LEATHER = '#7a4524';
@@ -488,6 +488,14 @@ function pose(m, s) {
     for (const i of [0, 1]) { arm[i] = 0.42 + (s.moving ? Math.sin(s.phase * 2) * 0.04 : 0); elbow[i] = 1.12; splay[i] = 0.07; }
     lean += 0.04;
   }
+  if (s.cheer) {
+    // Both arms thrown up, bouncing on the toes.
+    for (const i of [0, 1]) { arm[i] = 2.75 + Math.sin(clock * 9 + i) * 0.22; elbow[i] = 0.25; splay[i] = 0.42; }
+    lift = Math.abs(Math.sin(clock * 7.5 + m.seed)) * d.H * 0.11;
+    nod += 0.12;
+    twist = Math.sin(clock * 7.5) * 0.1;
+    turn = 0;
+  }
   // An elder's stick hand keeps the stick planted, moving it only a little.
   if (manner.staff && !s.asleep && !s.eat) {
     arm[1] = manner.staff.arm + (s.moving ? Math.sin(s.phase) * 0.14 : 0);
@@ -537,6 +545,41 @@ function pose(m, s) {
   m.body.rotation.z = s.asleep ? -0.12 : 0;
 }
 
+// Poses melt into one another: when what someone is doing changes, the limbs travel from where
+// they were instead of snapping. While the same thing goes on, the pose is followed exactly.
+const JOINTS = ['torso', 'head', 'cape', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR'];
+const BLEND = 0.17; // seconds
+function blended(m) {
+  const joints = JOINTS.map((name) => m.named[name]);
+  const from = joints.map(() => [0, 0, 0]);
+  let sink = 0;
+  let key = null;
+  let since = BLEND;
+  let last = 0;
+  return (s) => {
+    const next = `${!!s.moving}${!!s.run}${!!s.crouch}${!!s.air}${!!s.reach}${!!s.work}${!!s.carry}${!!s.asleep}${!!s.eat}${!!s.cheer}${s.act || ''}`;
+    const clock = s.clock || 0;
+    if (key !== null && next !== key) {
+      joints.forEach((j, i) => { from[i][0] = j.rotation.x; from[i][1] = j.rotation.y; from[i][2] = j.rotation.z; });
+      sink = m.body.position.y;
+      since = 0;
+    }
+    key = next;
+    since += Math.max(0, Math.min(0.05, clock - last));
+    last = clock;
+    pose(m, s);
+    if (since >= BLEND) return;
+    const t = since / BLEND;
+    const k = t * t * (3 - 2 * t);
+    joints.forEach((j, i) => {
+      const r = j.rotation;
+      const [x, y, z] = from[i];
+      r.set(x + (r.x - x) * k, y + (r.y - y) * k, z + (r.z - z) * k);
+    });
+    m.body.position.y = sink + (m.body.position.y - sink) * k;
+  };
+}
+
 // Put a person together. look: {height, head, hip, shoulder, skin}; dress(d) clothes them.
 function person(look, ghostColor, dress, seed = 0) {
   const shape = skeleton(look);
@@ -566,7 +609,7 @@ function person(look, ghostColor, dress, seed = 0) {
     hem = d.hem ?? hem;
   });
   Object.assign(m, { shape, manner, seed, hem, arms: [m.named.armL, m.named.armR] });
-  m.pose = (state) => pose(m, state);
+  m.pose = blended(m);
   // Where a hand is, in the world: for whatever is held up in it.
   m.hand = (i, out) => {
     const fore = m.named[i ? 'foreR' : 'foreL'];

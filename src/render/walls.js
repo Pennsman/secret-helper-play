@@ -1,9 +1,9 @@
 // The masonry: cut-away walls of individual blocks, floors, water, doors and the stone
 // footing with arches that the whole level stands on.
 import * as THREE from 'three';
-import { CELL, rng, materials, water } from './mat.js?v=d990b70';
-import { Builder, shade } from './geo.js?v=d990b70';
-import { looseFloor, scatter, floorTrim } from './ground.js?v=d990b70';
+import { CELL, rng, materials, water } from './mat.js?v=2af3a41';
+import { Builder, shade } from './geo.js?v=2af3a41';
+import { looseFloor, scatter, floorTrim } from './ground.js?v=2af3a41';
 
 export const TALL = 2.05; // walls with nothing walkable behind them
 const MID = 1.4; // one step down, beside a tall wall
@@ -608,7 +608,9 @@ function siteShadow(s) {
   c.width = (W + pad * 2) * k;
   c.height = (H + pad * 2) * k;
   const g = c.getContext('2d');
-  g.filter = 'blur(7px)';
+  // A canvas shadow and not a blur filter, which iPhones lack.
+  g.shadowColor = '#fff';
+  g.shadowBlur = 16;
   g.fillStyle = '#fff';
   g.beginPath();
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (solidAt(s, x, z)) g.rect((x + pad - 0.25) * k, (z + pad - 0.25) * k, k * 1.5, k * 1.5);
@@ -622,6 +624,22 @@ function siteShadow(s) {
   return m;
 }
 
+// Land and water as a small soft picture, from which the water knows how near the shore is.
+function shoreMap(s) {
+  const { W, H } = s;
+  const data = new Uint8Array(W * H * 4);
+  for (let z = 0; z < H; z++) {
+    for (let x = 0; x < W; x++) {
+      const v = s.at(x, z) !== '~' && solidAt(s, x, z) ? 255 : 0;
+      data.set([v, v, v, 255], (z * W + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, W, H);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 // ---------------------------------------------------------------------------
 // Builds walls, floors, water and footing into the scene. Returns things the rest needs.
 export function buildMasonry(scene, s, map) {
@@ -632,7 +650,7 @@ export function buildMasonry(scene, s, map) {
   const glow = chunks({ ao: false, cull: -0.02 });
   const shades = new Builder({ ao: false });
   const lights = new Builder({ ao: false });
-  const waves = { pos: [], uv: [] };
+  const waves = [];
   const taken = new Set();
   for (const l of map.lights || []) taken.add(`${l.x},${l.z}`);
   for (const f of [...map.furniture, ...map.hides]) {
@@ -651,8 +669,7 @@ export function buildMasonry(scene, s, map) {
       // Ground.
       if (kind === '~') {
         for (const [px, pz] of [[0, 1], [1, 1], [1, 0], [0, 1], [1, 0], [0, 0]]) {
-          waves.pos.push(x + px, -0.14, z + pz);
-          waves.uv.push((x + px) / 4, (z + pz) / 4);
+          waves.push(x + px, -0.14, z + pz);
         }
       } else if (c !== '#') {
         const vary = 0.945 + r() * 0.1;
@@ -794,26 +811,16 @@ export function buildMasonry(scene, s, map) {
   // Shadow of the whole site on the parchment.
   scene.add(siteShadow(s));
 
-  let animate = () => {};
-  if (waves.pos.length) {
+  if (waves.length) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(waves.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(waves.uv, 2));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(waves, 3));
     g.computeVertexNormals();
-    const mats = water();
-    const bottom = new THREE.Mesh(g, mats.base);
-    bottom.receiveShadow = true;
-    const glints = new THREE.Mesh(g, mats.glint);
-    glints.position.y = 0.012;
-    scene.add(bottom, glints);
-    animate = (t) => {
-      mats.base.map.offset.set(Math.sin(t * 0.23) * 0.12 + t * 0.012, t * 0.02);
-      mats.glint.map.offset.set(-t * 0.035, Math.sin(t * 0.5) * 0.05 + t * 0.008);
-      mats.glint.opacity = 0.65 + Math.sin(t * 1.3) * 0.18;
-    };
+    const surface = new THREE.Mesh(g, water(shoreMap(s), W, H));
+    surface.receiveShadow = true;
+    scene.add(surface);
   }
 
-  return { lights, animate, lightMat };
+  return { lights, lightMat, water: waves.length > 0 };
 }
 
 // ---------------------------------------------------------------------------

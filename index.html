@@ -2,36 +2,103 @@
 <html lang="en">
 <head>
   <meta name="full-game" content="1">
+  <meta name="build" content="2af3a41">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Secret Helper</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=d990b70">
+  <meta name="description" content="A game of quiet kindness. Do the household's chores in secret, and try never to be caught being kind.">
+  <meta name="theme-color" content="#3a2540">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Secret Helper">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./assets/app/icon-32.png">
+  <link rel="apple-touch-icon" href="./assets/app/icon-180.png">
+  <link rel="stylesheet" href="./style.css?v=2af3a41">
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
+    { "imports": { "three": "./vendor/three.module.min.js" } }
   </script>
+  <link rel="modulepreload" href="./src/levels/antioch.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/athens.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/corinth.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/ephesus.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/home.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/index.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/kit.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/malta.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/philippi.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/prologue.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/rome.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/seleucia.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/levels/tarsus.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/main.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/animals.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/characters.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/devices.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/floornames.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/furniture.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/fx.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/geo.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/ground.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/house.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/mat.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/night.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/overlay.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/people.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/plants.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/quality.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/rig.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/surroundings.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/view.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/render/walls.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/campaign.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/fits.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/game.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/grid.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/kids.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/life.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/npc.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/search.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/sim/sweep.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/audio.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/celebrate.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/guides.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/hud.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/icons.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/menus.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/music.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/purchase.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/settings.js?v=2af3a41">
+  <link rel="modulepreload" href="./src/ui/synth.js?v=2af3a41">
 </head>
 <body>
   <div id="phone">
     <div id="stage"></div>
     <div id="ui"></div>
-    <p id="loading">Loading Secret Helper…</p>
+    <p id="loading"><span>Loading Secret Helper</span></p>
   </div>
   <script>
     // If the game cannot start, say why instead of leaving a blank screen.
     (function () {
       function report(text) {
         var p = document.getElementById('loading');
-        if (p) p.textContent = 'The game could not start. ' + text;
+        if (p) p.firstElementChild.textContent = text;
       }
       addEventListener('error', function (e) {
-        report(e.message || 'Could not load ' + ((e.target && e.target.src) || 'a file') + '.');
+        report('The game could not start. ' + (e.message || 'Could not load ' + ((e.target && e.target.src) || 'a file') + '.'));
       }, true);
       setTimeout(function () {
-        report('Check the internet connection (the 3D library comes from cdn.jsdelivr.net), then reload.');
+        report('This is taking a while. Check the internet connection, then open the game again.');
       }, 20000);
     })();
   </script>
-  <script type="module" src="./src/main.js?v=d990b70"></script>
+  <script>
+    // Published builds carry a build number, and keep themselves on the phone for playing offline.
+    if (document.querySelector('meta[name=build]') && 'serviceWorker' in navigator) {
+      addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    }
+  </script>
+  <script type="module" src="./src/main.js?v=2af3a41"></script>
 </body>
 </html>

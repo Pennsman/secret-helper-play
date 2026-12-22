@@ -1,0 +1,19 @@
+{
+  "name": "Secret Helper",
+  "short_name": "Secret Helper",
+  "description": "A game of quiet kindness. Do the household's chores in secret, and try never to be caught being kind.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#3a2540",
+  "theme_color": "#3a2540",
+  "categories": ["games", "kids"],
+  "icons": [
+    { "src": "./assets/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./assets/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./assets/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

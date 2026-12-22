@@ -1,6 +1,6 @@
 // The people (and dog): routines, sight, hearing and suspicion. Pure logic.
-import { live, placeAt } from './life.js?v=d990b70';
-import { patience } from './search.js?v=d990b70';
+import { live, placeAt } from './life.js?v=2af3a41';
+import { patience } from './search.js?v=2af3a41';
 
 const TAU = Math.PI * 2;
 export const angleDiff = (a, b) => ((((a - b) % TAU) + TAU * 1.5) % TAU) - Math.PI;

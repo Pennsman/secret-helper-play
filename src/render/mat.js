@@ -261,19 +261,32 @@ export const NIGHT = {
 };
 export const NO_LIGHT = unlit;
 
+// The moving air: a clock for the wind in the leaves, and how strongly clouds shade the ground.
+export const AIR = { uTime: { value: 0 }, uClouds: { value: 0 } };
+
 // Windows cut round the figures, so leaves never hide anyone: view-space x, y, z and radius.
 export const HOLES = { uHoles: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) } };
 
 // gain: how strongly lamplight warms it. Figures take less, so they keep their own colours.
 // lift: how much of its own colour a surface keeps in the dark, whatever the light.
-function paintedShader(m, { cutaway = false, gain = 1, lift = 0 } = {}) {
+// rim: a warm edge of light, which lifts figures off the floor behind them.
+function paintedShader(m, { cutaway = false, gain = 1, lift = 0, rim = 0 } = {}) {
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, NIGHT, cutaway ? HOLES : {});
+    Object.assign(shader.uniforms, NIGHT, AIR, cutaway ? HOLES : {});
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vNightPos;
-        varying vec3 vNightNormal;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>
+        varying vec3 vNightNormal;
+        uniform float uTime;`)
+      .replace('#include <project_vertex>', `${cutaway ? `
+        // The crowns lean and shiver in the wind; the trunks stand still.
+        #ifdef USE_INSTANCING
+          vec2 root = instanceMatrix[3].xz;
+          float bend = smoothstep(0.7, 2.2, position.y) * 0.05;
+          transformed.x += (sin(uTime * 1.3 + root.x * 0.7 + root.y * 0.4) + 0.35 * sin(uTime * 3.7 + position.y * 4.0 + root.x)) * bend;
+          transformed.z += cos(uTime * 1.1 + root.y * 0.6) * bend * 0.7;
+        #endif` : ''}
+        #include <project_vertex>
         vec4 nightPos = vec4(transformed, 1.0);
         vec3 nightNormal = objectNormal;
         #ifdef USE_INSTANCING
@@ -289,6 +302,8 @@ function paintedShader(m, { cutaway = false, gain = 1, lift = 0 } = {}) {
         uniform sampler2D uLightMap;
         uniform vec2 uLightScale;
         uniform float uNight;
+        uniform float uTime;
+        uniform float uClouds;
         ${cutaway ? 'uniform vec4 uHoles[16];' : ''}`)
       .replace('#include <opaque_fragment>', `if (uNight > 0.0) {
           // Look a little way out from the surface, so a wall face takes the light of the floor before it.
@@ -296,7 +311,14 @@ function paintedShader(m, { cutaway = false, gain = 1, lift = 0 } = {}) {
           float lamp = texture2D(uLightMap, at * uLightScale).r;
           float low = 1.0 - smoothstep(1.4, 2.8, vNightPos.y);
           outgoingLight += (diffuseColor.rgb * vec3(1.5, 0.92, 0.42) + vec3(0.05, 0.022, 0.0)) * lamp * low * uNight * ${gain.toFixed(2)} + diffuseColor.rgb * ${lift.toFixed(2)} * uNight;
+        } else {
+          // Broad clouds drift over by day, and shade leans cool while light leans warm.
+          float cloud = sin(vNightPos.x * 0.21 + uTime * 0.11) + sin(vNightPos.z * 0.19 - uTime * 0.08 + sin(vNightPos.x * 0.13) * 1.7);
+          outgoingLight *= 1.0 - uClouds * smoothstep(0.3, 1.5, cloud);
+          float bright = dot(outgoingLight, vec3(0.3, 0.6, 0.1));
+          outgoingLight *= mix(vec3(0.9, 0.95, 1.12), vec3(1.045, 1.0, 0.94), smoothstep(0.06, 0.5, bright));
         }
+        ${rim ? `outgoingLight += (uNight > 0.0 ? vec3(0.45, 0.6, 1.0) : vec3(1.0, 0.82, 0.55)) * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.5) * smoothstep(-0.2, 0.8, normal.y) * ${rim.toFixed(2)};` : ''}
         #include <opaque_fragment>`);
     if (cutaway) {
       f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -312,7 +334,7 @@ function paintedShader(m, { cutaway = false, gain = 1, lift = 0 } = {}) {
     }
     shader.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `painted ${cutaway} ${gain} ${lift}`;
+  m.customProgramCacheKey = () => `painted ${cutaway} ${gain} ${lift} ${rim}`;
   return m;
 }
 
@@ -355,7 +377,7 @@ export function materials() {
     blob: decal(blob, { opacity: 0.4 }),
     light: decal(blob, { opacity: 0.34 }),
     // Characters: smooth painted colours with a little lift so faces never go muddy.
-    person: paintedShader(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2e1d10' }), { gain: 0.45, lift: 0.22 }),
+    person: paintedShader(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2e1d10' }), { gain: 0.45, lift: 0.22, rim: 0.42 }),
     // A dark rim round every figure, so it stands out from a busy floor.
     outline: outlineMaterial(),
   };
@@ -389,63 +411,49 @@ export function ghost(color) {
   return ghosts.get(color);
 }
 
-// Rippling water: a painted base and a layer of glints, scrolled against each other.
-let waterCache;
-export function water() {
-  if (waterCache) return waterCache;
-  const paint = (base, strokes, count, width) => {
-    const [c, g] = canvas(256);
-    if (base) { g.fillStyle = base; g.fillRect(0, 0, 256, 256); }
-    const r = rng(count);
-    for (let i = 0; i < count; i++) {
-      const x = r() * 256;
-      const y = r() * 256;
-      const len = 12 + r() * 40;
-      g.strokeStyle = strokes[i % strokes.length];
-      g.lineWidth = 1 + r() * width;
-      g.lineCap = 'round';
-      for (const ox of [-256, 0, 256]) {
-        for (const oy of [-256, 0, 256]) {
-          g.beginPath();
-          g.moveTo(x + ox, y + oy);
-          g.quadraticCurveTo(x + ox + len / 2, y + oy - 5 - r() * 3, x + ox + len, y + oy);
-          g.stroke();
-        }
-      }
-    }
-    return texture(c, true);
+// Water: painted ripples that move, pale over the shallows and foaming where it meets land.
+// shore: a small picture of the map, white where there is land (see walls.js).
+export function water(shore, W, H) {
+  const m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  m.userData.own = true;
+  m.userData.shore = shore;
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, AIR, { uShore: { value: shore }, uSize: { value: new THREE.Vector2(W, H) } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSea;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSea = transformed.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec2 vSea;
+        uniform sampler2D uShore;
+        uniform vec2 uSize;
+        uniform float uTime;
+        // The bright net that light makes on moving water.
+        float net(vec2 p) {
+          vec2 q = p + vec2(sin(p.y * 1.7 + uTime * 0.7), cos(p.x * 1.5 - uTime * 0.6)) * 0.35;
+          vec2 k = p * 1.9 + vec2(cos(p.y * 2.3 - uTime * 0.5), sin(p.x * 2.1 + uTime * 0.8)) * 0.3;
+          return min(abs(sin(q.x * 2.2) + sin(q.y * 2.6)), abs(sin(k.x * 1.7 + 1.0) + cos(k.y * 1.9)));
+        }`)
+      .replace('#include <map_fragment>', `
+        float land = texture2D(uShore, vSea / uSize).r;
+        vec3 sea = mix(vec3(0.055, 0.29, 0.37), vec3(0.17, 0.52, 0.53), smoothstep(0.05, 0.45, land));
+        float line = net(vSea * 0.85);
+        sea = mix(sea, vec3(0.5, 0.82, 0.76), (1.0 - smoothstep(0.02, 0.16, line)) * 0.5);
+        float lap = 0.4 + 0.05 * sin(uTime * 1.4 + vSea.x * 2.3 + vSea.y * 1.7) + 0.03 * sin(vSea.x * 7.0 - vSea.y * 6.0);
+        sea = mix(sea, vec3(0.9, 0.97, 0.92), smoothstep(lap, lap + 0.05, land) * 0.8);
+        diffuseColor.rgb = sea;`);
   };
-  const base = paint('#57a6ad', ['rgba(36,104,128,.5)', 'rgba(150,214,205,.45)', 'rgba(60,135,150,.55)'], 120, 6);
-  const glint = paint(null, ['rgba(255,255,240,.75)', 'rgba(210,248,235,.5)'], 34, 2.5);
-  waterCache = {
-    base: new THREE.MeshLambertMaterial({ map: base }),
-    glint: new THREE.MeshBasicMaterial({ map: glint, transparent: true, depthWrite: false, opacity: 0.8 }),
-  };
-  return waterCache;
+  m.customProgramCacheKey = () => 'sea';
+  return m;
 }
 
-// Parchment behind the level, a little darker toward the corners.
+// What lies beyond the land round a level: plain light, a little deeper toward the corners.
+const SKY = { night: ['#454568', '#211f36'], morning: ['#f9efd2', '#ecd3a2'], noon: ['#fbf4dd', '#ecdaaf'], evening: ['#f8dcae', '#dba877'] };
+export const farColor = (light) => new THREE.Color(SKY[light][0]).lerp(new THREE.Color(SKY[light][1]), 0.4);
 const skies = new Map();
 export function parchment(light) {
-  if (skies.has(light)) return skies.get(light);
-  const night = light === 'night';
-  const [inner, outer] = { night: ['#4c4a6c', '#242239'], morning: ['#f8ebc8', '#e6cd9c'], noon: ['#faf0d4', '#e9d4a6'], evening: ['#f3d6a8', '#cf9f72'] }[light] || ['#f8ebc8', '#e6cd9c'];
-  const [c, g] = canvas(512);
-  const grad = g.createRadialGradient(256, 230, 40, 256, 256, 380);
-  grad.addColorStop(0, inner);
-  grad.addColorStop(1, outer);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 512);
-  const r = rng(11);
-  for (let i = 0; i < 420; i++) {
-    g.fillStyle = r() < 0.5 ? (night ? 'rgba(170,180,230,.05)' : 'rgba(255,250,232,.16)') : night ? 'rgba(10,8,24,.1)' : 'rgba(150,110,62,.06)';
-    g.beginPath();
-    g.ellipse(r() * 512, r() * 512, 2 + r() * 22, 1 + r() * 12, r() * 3, 0, 7);
-    g.fill();
-  }
-  const t = texture(c);
-  skies.set(light, t);
-  return t;
+  if (!skies.has(light)) skies.set(light, farColor(light));
+  return skies.get(light);
 }
 
 // A text label that always faces the camera. size is its height in screen pixels:

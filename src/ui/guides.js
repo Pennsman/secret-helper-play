@@ -1,8 +1,8 @@
 // Badges over the places that matter, and pointers at the edge of the view for the ones off screen.
 // The badge's shape says what to do there: round with a ring = hold, square = tap to pick up,
 // dashed blue = a drop-off, a ring that empties = something on the clock.
-import { taskIcon, itemIcon, pic } from './icons.js?v=d990b70';
-import { heaps } from '../sim/sweep.js?v=d990b70';
+import { taskIcon, itemIcon, pic } from './icons.js?v=2af3a41';
+import { heaps } from '../sim/sweep.js?v=2af3a41';
 
 const PING_TIME = 4.5; // seconds the words stay up after picking a chore from the list
 const EDGE = 26;
@@ -116,12 +116,17 @@ export function createGuides(layer) {
       if (game.tasks.some((t) => t.id === game.picked && t.done)) game.picked = null;
       // Keep edge pointers clear of any message along the top.
       const message = layer.parentElement.querySelector('#toasts');
-      const top = (message?.offsetHeight ? message.offsetTop + message.offsetHeight : 0) + EDGE;
+      const over = view.inset.top;
+      const under = view.inset.bottom;
+      const top = Math.max(over, message?.offsetHeight ? message.offsetTop + message.offsetHeight : 0) + EDGE;
+      const centre = (over + h - under) / 2;
+      const tall = (h - under - over) / 2;
       for (const t of targets(game)) {
         const p = view.toScreen(t.x, t.y, t.z);
-        const off = p.x < 8 || p.y < 8 || p.x > w - 8 || p.y > h - 8;
-        // Only what you are heading for gets a pointer when it is out of sight.
-        if (off && !t.live && !t.found) continue;
+        // Only what you are heading for gets a pointer when it is out of sight or under the controls.
+        const wanted = t.live || t.found;
+        const off = p.x < 8 || p.x > w - 8 || p.y < (wanted ? over : 8) || p.y > h - (wanted ? under : 8);
+        if (off && !wanted) continue;
         const n = node(t.key);
         used.add(t.key);
         let { x, y } = p;
@@ -129,10 +134,10 @@ export function createGuides(layer) {
         if (off) {
           // Slide along the line from the middle of the view to the edge.
           const dx = p.x - w / 2;
-          const dy = p.y - h / 2;
-          const k = Math.min((w / 2 - EDGE) / Math.abs(dx || 1), (h / 2 - EDGE) / Math.abs(dy || 1));
+          const dy = p.y - centre;
+          const k = Math.min((w / 2 - EDGE) / Math.abs(dx || 1), (tall - EDGE) / Math.abs(dy || 1));
           x = w / 2 + dx * k;
-          y = h / 2 + dy * k;
+          y = centre + dy * k;
           turn = Math.atan2(dy, dx);
           y = Math.max(y, top);
         }

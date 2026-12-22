@@ -1,9 +1,10 @@
 // The in-mission overlay (chores, kids, touch controls, suspicion marks) and the panel that menus appear in.
-import { HEARTS } from '../sim/game.js?v=d990b70';
-import { badge, clockText } from './menus.js?v=d990b70';
-import { createGuides } from './guides.js?v=d990b70';
-import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=d990b70';
-import { createCelebrate } from './celebrate.js?v=d990b70';
+import { HEARTS } from '../sim/game.js?v=2af3a41';
+import { badge, clockText } from './menus.js?v=2af3a41';
+import { createGuides } from './guides.js?v=2af3a41';
+import { taskIcon, itemIcon, actionIcon, abilityIcon, handIcon, pic } from './icons.js?v=2af3a41';
+import { createCelebrate } from './celebrate.js?v=2af3a41';
+import { settings, buzz } from './settings.js?v=2af3a41';
 
 const el = (html) => {
   const t = document.createElement('template');
@@ -19,45 +20,53 @@ const VERB = { pickup: 'Pick up', drop: 'Put down', deliver: 'Deliver', hide: 'H
 
 // The big button: a picture, what it does, and whether to tap or hold.
 function face(it) {
-  if (!it) return '<span>·</span>';
+  if (!it) return `<b>${handIcon()}</b>`;
   const task = it.kind === 'work' || it.kind === 'sweep' ? it.target : it.target?.task;
   const picture = actionIcon(it.kind) || (it.kind === 'pickup' ? itemIcon(it.target.kind, it.target.task?.def.warm) : task ? taskIcon(task.def) : handIcon());
   const word = VERB[it.kind] || task.def.verb.split(' ')[0];
-  return `<b>${picture}</b><span>${word}</span>${it.ok ? `<small>${it.hold ? 'hold' : 'tap'}</small>` : ''}`;
+  return `<b>${picture}</b><span>${word}</span>${it.ok && it.hold ? '<small>hold</small>' : ''}`;
 }
+
+const HEART = '<svg viewBox="0 0 24 22"><path d="M12 21C5 15.500 1.500 12 1.500 7.300 1.500 4 4 1.500 7 1.500c2 0 3.900 1.100 5 3 1.100-1.900 3-3 5-3 3 0 5.500 2.500 5.500 5.800C22.500 12 19 15.500 12 21z"/></svg>';
+const SHOE = '<svg class="shoe" viewBox="0 0 40 40"><g fill="currentColor"><ellipse cx="13" cy="23" rx="5" ry="7.500"/><ellipse cx="13.500" cy="34" rx="3.600" ry="3.400"/><ellipse cx="27" cy="11" rx="5" ry="7.500"/><ellipse cx="26.500" cy="22" rx="3.600" ry="3.400"/></g></svg>';
 
 export function createHud(root, actions) {
   root.innerHTML = '';
   const play = el(`<div id="play" hidden>
+    <div id="field"><div id="guides"></div><div id="marks"></div></div>
+    <div id="shade"></div>
     <header id="top">
-      <div class="row between">
-        <div id="title"><b id="day"></b><div><span id="hearts"></span> <span id="time"></span></div></div>
-        <div class="row nowrap"><button data-act="help" title="Esc">Pause</button></div>
+      <div class="hudrow">
+        <div id="vitals"><span id="hearts" aria-label="Hearts">${HEART.repeat(HEARTS)}</span><span id="time"></span></div>
+        <button id="pause" data-act="help" title="Pause (Esc)" aria-label="Pause"><i></i><i></i></button>
       </div>
       <ul id="chores"></ul>
+      <div id="toasts" aria-live="polite"></div>
     </header>
-    <div id="field"><div id="guides"></div><div id="marks"></div><div id="toasts"></div></div>
     <footer id="bottom">
+      <div id="prompt"><span></span></div>
       <nav id="kids"></nav>
-      <div id="prompt"><span></span><div class="bar"><i></i></div></div>
       <div id="pad">
-        <div id="stick" aria-label="Move"><i></i></div>
-        <div id="tools">
-          <button id="trick"><span></span><i></i></button>
-          <button id="sneak">Sneak</button>
+        <div id="zone" aria-label="Move"><div id="stick"><i></i></div></div>
+        <div id="hands">
+          <button id="trick"><b></b><span></span></button>
+          <button id="sneak"><b>${SHOE}</b><span>Sneak</span></button>
+          <button id="act"></button>
         </div>
-        <button id="act"></button>
       </div>
     </footer>
   </div>`);
   const screen = el('<div id="screen" hidden></div>');
-  root.append(play, screen);
+  const iris = el('<div id="iris" hidden></div>');
+  root.append(play, screen, iris);
 
   const $ = (s) => play.querySelector(s);
   let kidButtons = [];
   const marks = [];
   let lastChores = '';
   let lastFace = '';
+  let lastSeen = '';
+  let insets = [0, 0];
   let playing = null; // the game on screen
   const guides = createGuides($('#guides'));
   const party = createCelebrate(root);
@@ -77,18 +86,15 @@ export function createHud(root, actions) {
     cheers.set(id, { kind, until: performance.now() + ms });
   }
 
-  // Tell the page how much room the controls take, so the 3D view can sit between them.
-  const measure = new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--top', `${$('#top').offsetHeight}px`);
-    document.documentElement.style.setProperty('--bottom', `${$('#bottom').offsetHeight}px`);
-  });
-  measure.observe($('#top'));
-  measure.observe($('#bottom'));
+  // How much of the screen the controls lie over, so the child can be kept clear of them.
+  const measure = new ResizeObserver(() => { insets = [$('.hudrow').offsetHeight + $('#chores').offsetHeight + 14, $('#bottom').offsetHeight * 0.86]; });
+  for (const id of ['.hudrow', '#chores', '#bottom']) measure.observe($(id));
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     b.blur();
+    buzz('tap');
     actions[b.dataset.act](b.dataset.arg);
   });
 
@@ -100,6 +106,7 @@ export function createHud(root, actions) {
   const capture = (node, id) => { try { node.setPointerCapture(id); } catch { /* the pointer has already lifted */ } };
 
   const touch = { x: 0, z: 0, hold: false };
+  const zone = $('#zone');
   const stick = $('#stick');
   const knob = $('#stick i');
   const act = $('#act');
@@ -122,6 +129,8 @@ export function createHud(root, actions) {
   }
   function releaseStick() {
     steering = null;
+    stick.style.translate = '';
+    stick.classList.remove('down');
     touch.x = touch.z = 0;
     knob.style.transform = '';
   }
@@ -131,26 +140,40 @@ export function createHud(root, actions) {
     act.classList.remove('down');
   }
 
-  onPress(stick, (e) => { steering = e.pointerId; capture(stick, e.pointerId); steer(e); });
-  stick.addEventListener('pointermove', (e) => { if (e.pointerId === steering) steer(e); });
+  // The pad comes to the thumb: wherever in its corner the touch lands becomes the middle.
+  onPress(zone, (e) => {
+    steering = e.pointerId;
+    capture(zone, e.pointerId);
+    stick.style.translate = '';
+    const box = stick.getBoundingClientRect();
+    const area = zone.getBoundingClientRect();
+    const half = box.width / 2;
+    const cx = Math.max(area.left + half * 0.8, Math.min(area.right - half * 0.6, e.clientX));
+    const cy = Math.max(area.top + half * 0.6, Math.min(area.bottom - half * 0.8, e.clientY));
+    stick.style.translate = `${cx - box.left - half}px ${cy - box.top - half}px`;
+    stick.classList.add('down');
+    steer(e);
+  });
+  zone.addEventListener('pointermove', (e) => { if (e.pointerId === steering) steer(e); });
   onPress(act, (e) => {
     holding = e.pointerId;
     capture(act, e.pointerId);
     act.classList.add('down');
+    buzz('tap');
     touch.hold = true;
     actions.press();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    stick.addEventListener(type, (e) => { if (e.pointerId === steering) releaseStick(); });
+    zone.addEventListener(type, (e) => { if (e.pointerId === steering) releaseStick(); });
     act.addEventListener(type, (e) => { if (e.pointerId === holding) releaseAct(); });
   }
-  onPress($('#trick'), () => actions.ability());
+  onPress($('#trick'), () => { buzz('tap'); actions.ability(); });
   // Tap a chore in the list to be shown where it is; tap it again to put that away.
   onPress($('#chores'), (e) => {
     const row = e.target.closest('li[data-task]');
     if (row && playing && !row.classList.contains('done')) guides.pick(playing, row.dataset.task);
   });
-  onPress($('#sneak'), () => actions.sneak());
+  onPress($('#sneak'), () => { buzz('tap'); actions.sneak(); });
 
 
   return {
@@ -159,10 +182,13 @@ export function createHud(root, actions) {
     // Show a menu panel. Menus scroll back to the top unless asked to stay put.
     screen(html, { keepScroll = false, solid = false, cover = false } = {}) {
       const top = keepScroll ? screen.scrollTop : 0;
-      screen.innerHTML = `<div class="panel${cover ? ' titlescreen' : ''}">${html}</div>`;
+      screen.innerHTML = `<div class="panel${cover ? ' titlescreen' : solid ? ' page' : ' card'}${keepScroll ? '' : ' enter'}">${html}</div>`;
       screen.classList.toggle('solid', solid);
+      screen.classList.toggle('cover', cover);
       screen.hidden = false;
       screen.scrollTop = top;
+      // The road opens where the journey has got to.
+      if (!keepScroll) screen.querySelector('[data-here]')?.scrollIntoView({ block: 'center' });
     },
     leaveMission() { play.hidden = true; party.clear(); },
     party,
@@ -191,33 +217,46 @@ export function createHud(root, actions) {
       lastFace = '';
       guides.clear();
       playing = game;
-      $('#day').textContent = game.level.name;
-      $('#kids').innerHTML = game.kids.map((k) => `<button class="kid" style="--c:${k.def.color}"><img class="face" src="./assets/art/portrait-${k.def.id}.jpg" alt="" onerror="this.remove()"><span><b>${k.def.name}</b><em></em></span></button>`).join('');
+      lastSeen = '';
+      // The world opens up from the middle.
+      iris.hidden = false;
+      iris.style.animation = 'none';
+      void iris.offsetWidth;
+      iris.style.animation = '';
+      play.classList.toggle('lefty', settings.lefty);
+      $('#kids').innerHTML = game.kids.map((k) => `<button class="kid" style="--c:${k.def.color}"><img class="face" src="./assets/art/portrait-${k.def.id}.jpg" alt="" onerror="this.remove()"><b>${k.def.name}</b><em></em></button>`).join('');
       kidButtons = [...play.querySelectorAll('.kid')];
-      kidButtons.forEach((b, i) => onPress(b, () => actions.select(i)));
+      $('#kids').hidden = game.kids.length < 2;
+      kidButtons.forEach((b, i) => onPress(b, () => { buzz('tap'); actions.select(i); }));
       $('#toasts').innerHTML = '';
       $('#marks').innerHTML = '';
       marks.length = 0;
       for (let i = 0; i < game.npcs.length; i++) {
-        const m = el('<div class="mark"><b></b><div><i></i></div></div>');
+        const m = el('<div class="mark"><b></b></div>');
         $('#marks').append(m);
         marks.push(m);
       }
-      this.toast(game.level.intro, 7);
+      this.toast(game.level.intro, 7, game.level.name);
     },
     close() { screen.hidden = true; },
-    toast(text, seconds = 3.2) {
+    toast(text, seconds = 3.2, title = '') {
       const t = el('<p></p>');
       t.textContent = text;
+      if (title) { const b = el('<b></b>'); b.textContent = title; t.prepend(b); }
       $('#toasts').append(t);
       while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove();
+      setTimeout(() => t.classList.add('gone'), seconds * 1000 - 300);
       setTimeout(() => t.remove(), seconds * 1000);
     },
     update(game, view) {
       const k = game.active();
       $('#time').textContent = clockText(game.time);
       $('#time').classList.toggle('waiting', !game.started);
-      $('#hearts').innerHTML = `${'❤'.repeat(game.hearts)}<s>${'❤'.repeat(HEARTS - game.hearts)}</s>`;
+      [...$('#hearts').children].forEach((h, i) => h.classList.toggle('lost', i >= game.hearts));
+      play.classList.toggle('won', !!game.over?.won);
+      if (game.over?.won) view.setInsets(0, 0); else view.setInsets(...insets);
+      // Names at first; once the children are off, a long list draws in to its pictures.
+      $('#chores').classList.toggle('compact', (game.started && game.tasks.length > 3) || (innerHeight < 620 && game.tasks.length > 4));
 
       // Rows are kept and patched one by one, so a cheer on one row is not cut short when
       // another row's numbers change.
@@ -233,13 +272,12 @@ export function createHud(root, actions) {
         const li = rows.get(t.id);
         const warm = game.items.find((i) => i.task === t && i.warmLeft !== null && !i.placed);
         let extra = '';
-        if (!t.done && t.def.type === 'work' && t.progress > 0) extra = ` ${Math.floor(t.progress * 100)}%`;
-        if (!t.done && t.total > 1) extra = ` ${t.delivered}/${t.total}`;
-        if (warm) extra = ` <mark>${Math.ceil(warm.warmLeft)}s</mark>`;
+        if (!t.done && t.total > 1) extra = `<u>${t.delivered}/${t.total}</u>`;
+        if (warm) extra = `<u class="hot">${Math.ceil(warm.warmLeft)}s</u>`;
         const later = !t.done && game.waitingOn(t);
         const order = t.def.ordered && !t.done ? pic('ordered', '①②') : '';
-        const html = t.done ? `<i class="tick">✔</i><span>${t.def.short}</span>${needs(t, game)}`
-          : `<span>${later ? pic('hourglass', '⏳') : taskIcon(t.def)} ${t.def.short}${extra}</span>${order}${needs(t, game)}`;
+        const html = `<i class="ci">${t.done ? '<i class="tick">✔</i>' : later ? pic('hourglass', '⏳') : taskIcon(t.def)}</i><span>${t.def.short}</span>${extra}${order}${t.done ? '' : needs(t, game)}`;
+        li.style.setProperty('--p', `${!t.done && t.def.type === 'work' ? Math.round(t.progress * 360) : 0}deg`);
         if (li.dataset.html !== html) { li.innerHTML = html; li.dataset.html = html; }
         li.classList.toggle('done', t.done);
         li.classList.toggle('later', !!later);
@@ -251,7 +289,7 @@ export function createHud(root, actions) {
       }
       if (game.escaping) {
         const out = game.kids.filter(game.isOut).length;
-        const text = `➜ Everyone out ${out}/${game.kids.length}`;
+        const text = `Everyone back to the hideout ${out}/${game.kids.length}`;
         const span = $('#chores li.escape span');
         if (span.textContent !== text) span.textContent = text;
       }
@@ -263,31 +301,38 @@ export function createHud(root, actions) {
         const load = kid.carried.length;
         const state = watched ? 'SEEN!' : kid.hidden ? 'hiding' : kid.lifting ? 'holding gate' : load ? `carrying ${load}` : game.isOut(kid) ? (game.escaping ? 'out ✓' : 'safe') : game.escaping ? 'still inside' : kid.active ? 'you' : 'waiting';
         b.classList.toggle('seen', watched);
-        b.querySelector('em').textContent = state;
+        b.classList.toggle('busy', !!load || !!kid.hidden || !!kid.lifting);
+        const em = b.querySelector('em');
+        if (em.textContent !== state) em.textContent = state;
       });
+      // One buzz as somebody first catches sight of a child.
+      const seen = game.npcs.filter((n) => n.seeing && n.suspicion > 0.22).map((n) => n.id).join();
+      if (seen && seen !== lastSeen) buzz('seen');
+      lastSeen = seen;
 
       const trick = $('#trick');
-      const trickHtml = `${abilityIcon(k.def.ability.id)} ${k.cooldown > 0 ? `${k.def.ability.name} (${Math.ceil(k.cooldown)}s)` : k.def.ability.name}`;
-      if (trick.dataset.html !== trickHtml) { trick.querySelector('span').innerHTML = trickHtml; trick.dataset.html = trickHtml; }
-      trick.querySelector('i').style.width = `${(1 - k.cooldown / k.def.ability.cooldown) * 100}%`;
+      const trickHtml = abilityIcon(k.def.ability.id);
+      if (trick.dataset.html !== trickHtml) { trick.querySelector('b').innerHTML = trickHtml; trick.dataset.html = trickHtml; }
+      const word = k.cooldown > 0 ? `${Math.ceil(k.cooldown)}s` : k.def.ability.name;
+      if (trick.lastElementChild.textContent !== word) trick.lastElementChild.textContent = word;
+      trick.style.setProperty('--p', `${Math.round((1 - k.cooldown / k.def.ability.cooldown) * 360)}deg`);
       trick.classList.toggle('cooling', k.cooldown > 0);
       $('#sneak').classList.toggle('on', k.sneaking);
-      $('#sneak').textContent = k.sneaking ? 'Sneaking' : 'Sneak';
+      const gait = k.sneaking ? 'Sneaking' : 'Sneak';
+      if ($('#sneak').lastElementChild.textContent !== gait) $('#sneak').lastElementChild.textContent = gait;
 
       // The action button, and the line saying what it will do.
       const it = game.interaction();
       const look = face(it);
       if (look !== lastFace) { act.innerHTML = look; lastFace = look; }
-      act.classList.toggle('blocked', !it || !it.ok);
+      act.classList.toggle('idle', !it);
+      act.classList.toggle('blocked', !!it && !it.ok);
       const holds = !!(it?.hold && it.ok);
       act.classList.toggle('holds', holds);
       act.style.setProperty('--p', `${holds ? Math.round(it.target.progress * 360) : 0}deg`);
       guides.update(game, view);
-      $('#prompt span').textContent = it ? it.label : k.def.perk;
+      if (it && $('#prompt span').textContent !== it.label) $('#prompt span').textContent = it.label;
       $('#prompt').className = !it ? 'idle' : it.ok ? '' : 'blocked';
-      const bar = $('#prompt .bar');
-      bar.hidden = !(it?.hold && it.ok);
-      if (!bar.hidden) bar.firstElementChild.style.width = `${it.target.progress * 100}%`;
 
       game.npcs.forEach((n, i) => {
         const m = marks[i];
@@ -296,7 +341,7 @@ export function createHud(root, actions) {
         let icon = '';
         if (n.asleep) icon = 'z z z';
         else if (n.state === 'eat') icon = 'nom';
-        else if (n.def.kind === 'dog' && s >= 1) icon = 'WOOF!';
+        else if (n.def.kind === 'dog' && s >= 1) icon = 'woof!';
         else if (s > 0.55) icon = '!';
         else if (s > 0.15 || n.state === 'look' || n.state === 'investigate' || n.state === 'search') icon = '?';
         // An ear shows that a sound reached them.
@@ -304,11 +349,11 @@ export function createHud(root, actions) {
         const meter = Math.max(s, n.listen);
         m.hidden = !p.visible || (!icon && meter < 0.02);
         m.style.transform = `translate(${p.x}px, ${p.y}px)`;
-        m.className = `mark ${n.asleep ? 'sleep' : s > 0.55 ? 'alarm' : 'wary'}`;
+        m.className = `mark ${n.asleep || n.state === 'eat' ? 'sleep' : s > 0.55 ? 'alarm' : 'wary'}`;
         const shown = icon.includes('👂') ? pic('ear', '👂') + (icon.endsWith('?') ? '?' : '') : icon;
+        m.classList.toggle('word', icon === 'z z z' || icon === 'nom' || icon === 'woof!');
         if (m.dataset.shown !== shown) { m.firstElementChild.innerHTML = shown; m.dataset.shown = shown; }
-        m.lastElementChild.hidden = meter < 0.02;
-        m.lastElementChild.firstElementChild.style.width = `${meter * 100}%`;
+        m.style.setProperty('--p', `${Math.round(meter * 360)}deg`);
       });
     },
   };

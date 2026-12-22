@@ -7,14 +7,17 @@ import * as THREE from 'three';
 export function mergeFlat(parts) {
   const position = [];
   const color = [];
-  for (const { geometry, color: tint, alpha = 1, inside = false } of parts) {
+  for (const { geometry, color: tint, alpha = 1, inside = false, facets = false } of parts) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
     const p = g.attributes.position;
     const c = new THREE.Color(tint);
+    const n = g.attributes.normal;
     for (let i = 0; i < p.count; i += 3) {
+      // Each facet a little lighter or darker by the way it looks, like a cut stone.
+      const lit = facets ? 0.82 + 0.5 * Math.max(-0.3, n.getX(i) * -0.35 + n.getY(i) * 0.6 + n.getZ(i) * 0.6) : 1;
       for (const k of inside ? [0, 2, 1] : [0, 1, 2]) {
         position.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k));
-        color.push(c.r, c.g, c.b, alpha);
+        color.push(Math.min(1, c.r * lit), Math.min(1, c.g * lit), Math.min(1, c.b * lit), alpha);
       }
     }
   }
