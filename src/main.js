@@ -1,14 +1,14 @@
 // Wires input, the simulation, the 3D view, the menus and the saved stars together.
-import { createGame } from './sim/game.js?v=2af3a41';
-import { CAMPAIGN } from './levels/index.js?v=2af3a41';
-import { resolve, inDemo, cheat } from './sim/campaign.js?v=2af3a41';
-import { createView } from './render/view.js?v=2af3a41';
-import { createHud } from './ui/hud.js?v=2af3a41';
-import { createAudio } from './ui/audio.js?v=2af3a41';
-import * as menus from './ui/menus.js?v=2af3a41';
-import * as purchase from './ui/purchase.js?v=2af3a41';
-import { createQuality } from './render/quality.js?v=2af3a41';
-import { settings, toggle, buzz } from './ui/settings.js?v=2af3a41';
+import { createGame } from './sim/game.js?v=5e51009';
+import { CAMPAIGN } from './levels/index.js?v=5e51009';
+import { resolve, inDemo, cheat } from './sim/campaign.js?v=5e51009';
+import { createView } from './render/view.js?v=5e51009';
+import { createHud } from './ui/hud.js?v=5e51009';
+import { createAudio } from './ui/audio.js?v=5e51009';
+import * as menus from './ui/menus.js?v=5e51009';
+import * as purchase from './ui/purchase.js?v=5e51009';
+import { createQuality } from './render/quality.js?v=5e51009';
+import { settings, toggle, buzz } from './ui/settings.js?v=5e51009';
 
 const SAVE = 'secrethelper.save.v2';
 const OLD_SAVE = 'secretkeepers.save.v2'; // from before the game was renamed
@@ -25,7 +25,7 @@ let townIndex = 0;
 let placeId = null;
 let confirmReset = false;
 let gateAnswer = 0; // the right answer to the grown-up question
-const PARTY = 2.6; // seconds of confetti when a mission is won
+const PARTY = 4.2; // seconds for the children's dances when a mission is won; a tap skips
 let partyTimer = 0;
 let showResult = null; // while the win party plays: shows the result screen at once
 const locked = (id) => !purchase.owned() && !inDemo(CAMPAIGN, id); // a mission past the free demo
@@ -322,7 +322,7 @@ function step(dt) {
   drainEvents();
   // Behind a full page nothing is drawn: it saves the battery.
   if (mode === 'menu') return;
-  view.update(dt);
+  view.update(dt, mode === 'play'); // while the game is stopped nobody walks on the spot
   hud.update(game, view);
 }
 let odd = false;

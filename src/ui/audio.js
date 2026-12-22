@@ -1,7 +1,7 @@
 // The game's sound, all synthesised, so there are no audio files: effects, the voices of
 // animals, the air of each place and unhurried music.
-import { createSynth } from './synth.js?v=2af3a41';
-import { createMusic } from './music.js?v=2af3a41';
+import { createSynth } from './synth.js?v=5e51009';
+import { createMusic } from './music.js?v=5e51009';
 
 const SAVE = 'secrethelper.audio';
 const MUSIC = 0.7; // how loud music sits beneath the effects

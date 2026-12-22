@@ -1,8 +1,8 @@
 // The land a level stands in: ground, sea, trees and neighbours' houses that fade into the
 // parchment. It is scenery only, kept pale and quiet so the eye stays on the level itself.
 import * as THREE from 'three';
-import { CELL, atlas, rng, AIR } from './mat.js?v=2af3a41';
-import { Builder, shade } from './geo.js?v=2af3a41';
+import { CELL, atlas, rng, AIR } from './mat.js?v=5e51009';
+import { Builder, shade } from './geo.js?v=5e51009';
 
 const DEPTH = -1.5; // the foot of the masonry the level stands on
 const KIND = {

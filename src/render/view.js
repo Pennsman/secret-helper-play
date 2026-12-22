@@ -1,15 +1,15 @@
 // Draws a running level: the isometric camera, moving characters, sight cones, noise rings and markers.
 import * as THREE from 'three';
-import { buildHouse } from './house.js?v=2af3a41';
-import { kidModel, npcModel, itemModel } from './characters.js?v=2af3a41';
-import { materials, label, parchment, NIGHT, AIR } from './mat.js?v=2af3a41';
-import { buildSurroundings } from './surroundings.js?v=2af3a41';
-import { createFx } from './fx.js?v=2af3a41';
-import { createNight, handLamp } from './night.js?v=2af3a41';
-import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=2af3a41';
-import { heaps, piles } from '../sim/sweep.js?v=2af3a41';
-import { Builder } from './geo.js?v=2af3a41';
-import { mergeFlat, ringBands, gemShape } from './overlay.js?v=2af3a41';
+import { buildHouse } from './house.js?v=5e51009';
+import { kidModel, npcModel, itemModel } from './characters.js?v=5e51009';
+import { materials, label, parchment, NIGHT, AIR } from './mat.js?v=5e51009';
+import { buildSurroundings } from './surroundings.js?v=5e51009';
+import { createFx } from './fx.js?v=5e51009';
+import { createNight, handLamp } from './night.js?v=5e51009';
+import { STEP_REACH, earsOf, carries } from '../sim/npc.js?v=5e51009';
+import { heaps, piles } from '../sim/sweep.js?v=5e51009';
+import { Builder } from './geo.js?v=5e51009';
+import { mergeFlat, ringBands, gemShape } from './overlay.js?v=5e51009';
 
 // The camera looks toward -x, -z. Screen-up on the ground is (-sin YAW, -cos YAW).
 const YAW = Math.PI / 4;
@@ -224,6 +224,8 @@ export function createView(container) {
   let lights = [];
   let box; // the corners of everything built, for the overview
   let clock = 0;
+  let stage = null; // the pool of light they dance in
+  let wonAt = null; // when the children began to celebrate
   let fx;
   let opened = 0; // seconds since the level was shown
   const ahead = new THREE.Vector3();
@@ -262,8 +264,9 @@ export function createView(container) {
     }
     // Follow the active kid, a little ahead of where they are going.
     const k = game.active();
-    // When all is won the view comes in close on the celebration.
-    const wide = Math.max(ACROSS, DOWN * aspect) * (game.over?.won ? 0.62 : settings.zoom);
+    // When all is won the view comes in close on the children, lined up for their dances.
+    if (stage) return { goal: stage.position.clone().setY(0.75), wide: Math.max(4.4, stage.userData.wide, 7 * aspect) };
+    const wide = Math.max(ACROSS, DOWN * aspect) * settings.zoom;
     const tx = k.x + ahead.x;
     const tz = k.z + ahead.z;
     const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
@@ -310,7 +313,22 @@ export function createView(container) {
     renderer.autoClear = false;
     renderer.clearDepth();
     camera.layers.set(1);
+    // The dance is lit like a morning, whatever the hour.
+    const dim = stage && NIGHT.uNight.value;
+    const [sky] = lights;
+    const kept = dim && [sky.color.clone(), sky.groundColor.clone(), sky.intensity, sun.color.clone(), sun.intensity];
+    if (dim) {
+      NIGHT.uNight.value = 0;
+      const day = LIGHT.morning;
+      sky.color.set(day.sky); sky.groundColor.set(day.ground); sky.intensity = day.ambient;
+      sun.color.set(day.sun); sun.intensity = day.power;
+    }
     renderer.render(scene, camera);
+    if (dim) {
+      NIGHT.uNight.value = dim;
+      sky.color.copy(kept[0]); sky.groundColor.copy(kept[1]); sky.intensity = kept[2];
+      sun.color.copy(kept[3]); sun.intensity = kept[4];
+    }
     camera.layers.set(0);
     renderer.autoClear = true;
     scene.background = background;
@@ -680,6 +698,47 @@ export function createView(container) {
     model.phase = moving ? model.phase + dt * speed : 0;
   }
 
+  // The celebration: a pool of warm light where the children line up facing the player. It is drawn
+  // over the scenery, so no wall or hedge hides them.
+  function setStage() {
+    const n = game.kids.length;
+    const middle = game.kids.reduce((sum, k) => sum.add(held.set(k.x, 0, k.z)), new THREE.Vector3()).divideScalar(n);
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 0.95], [0.55, 0.8], [0.82, 0.34], [1, 0]]) glow.addColorStop(at, `rgba(255, 233, 170, ${a})`);
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 128, 128);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const reach = n * 0.62 + 1.25;
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(reach * 2, reach * 1.7).rotateX(-Math.PI / 2).rotateY(YAW), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
+    disc.layers.set(1);
+    disc.renderOrder = -5;
+    disc.position.copy(middle).setY(0.02);
+    disc.userData.wide = n * 1.22 + 1.1;
+    scene.add(disc);
+    return disc;
+  }
+  function endStage() {
+    stage.removeFromParent();
+    stage.geometry.dispose();
+    stage.material.map.dispose();
+    stage.material.dispose();
+    stage = null;
+    for (const m of kids || []) m.from = null;
+  }
+  // Each child leaps to their place in the line.
+  const LEAP = 0.5;
+  function takePlace(m, i, pos) {
+    m.from ??= pos.clone();
+    const t = Math.min(1, (clock - wonAt) / LEAP);
+    held.copy(stage.position).setY(0).addScaledVector(RIGHT, (i - (kids.length - 1) / 2) * 1.22);
+    pos.lerpVectors(m.from, held, t * t * (3 - 2 * t));
+    pos.y += Math.sin(t * Math.PI) * 0.7;
+  }
+
   // Where a child is drawn, with a hop whenever they climb up to a ledge or come down.
   function stand(k, m, dt) {
     const tile = game.grid.at(Math.floor(k.x), Math.floor(k.z));
@@ -703,8 +762,8 @@ export function createView(container) {
     }
     m.at = pos;
     // If what she works at stands between her and the camera, draw her over it.
-    let layer = 0;
-    if (up) {
+    let layer = stage ? 1 : 0;
+    if (up && !stage) {
       const spot = up.def.at[0];
       if (spot.x + 0.5 - k.perch.x + spot.z + 0.5 - k.perch.z > 0.1) layer = 1;
     }
@@ -866,11 +925,15 @@ export function createView(container) {
   let chosen = -1;
   let punch = 1; // the camera's quick push-in when somebody spots a kid
   const held = new THREE.Vector3();
-  function update(dt) {
+  function update(dt, live = true) {
     if (!scene) return;
     clock += dt;
     opened += dt;
     AIR.uTime.value = clock;
+    const won = !!game.over?.won;
+    if (stage && (!won || !stage.parent || stage.parent !== scene)) { endStage(); wonAt = null; }
+    if (won && !stage) { stage = setStage(); wonAt = clock; }
+    if (stage) stage.material.opacity = Math.min(1, (clock - wonAt) / LEAP);
     const active = game.active();
     const bob = Math.sin(clock * 4) * 0.1;
 
@@ -894,24 +957,27 @@ export function createView(container) {
 
     game.kids.forEach((k, i) => {
       const m = kids[i];
-      // Before anyone sets out they face the player, so their faces are seen.
-      animate(m, k.x, k.z, !game.started && !k.moving && k.dir === -Math.PI / 2 ? 0.72 : k.dir, k.moving, k.scuttle ? 11.2 : k.dash > 0 ? 17 : k.sneaking ? 7 : 14, dt);
+      // Before anyone sets out, and when all is won, they face the player, so their faces are seen.
+      animate(m, k.x, k.z, won || (!game.started && !k.moving && k.dir === -Math.PI / 2) ? 0.785 : k.dir, k.moving && live, k.scuttle ? 11.2 : k.dash > 0 ? 17 : k.sneaking ? 7 : 14, dt);
       const { pos, squash, tile: onWall } = stand(k, m, dt);
+      if (won) takePlace(m, i, pos);
       const lift = pos.y;
-      m.root.visible = !k.hidden;
+      const leaping = won && clock - wonAt < LEAP;
+      m.root.visible = won || !k.hidden;
       m.root.position.copy(pos);
       // In the overview people are drawn a little larger, so they can still be found.
       m.root.scale.setScalar(1 + (grow - 1) * 0.45);
       m.body.scale.y = (onWall === 'o' ? 0.62 : k.duck > 0 ? 0.86 : 1) * (m.hop ? squash : 1);
       m.pose({
-        clock, phase: m.phase, moving: k.moving, run: k.dash > 0, jog: !k.sneaking, crouch: k.sneaking || k.scuttle || onWall === 'o' || k.duck > 0, air: !!m.hop,
+        clock, phase: m.phase, moving: k.moving && live, run: k.dash > 0, jog: !k.sneaking, crouch: !won && (k.sneaking || k.scuttle || onWall === 'o' || k.duck > 0), air: !!m.hop || leaping,
         reach: !!(k.working && k.perch), work: !!k.working, carry: k.carried.length > 0,
-        cheer: !k.moving && (!!game.over?.won || clock < (m.cheerUntil || 0)),
+        cheer: !k.moving && clock < (m.cheerUntil || 0),
+        win: won && !leaping ? clock - wonAt - LEAP : undefined, // each child has a dance of their own
       });
-      m.ring.visible = !k.hidden;
-      m.ring.position.set(pos.x, lift + 0.06, pos.z);
+      m.ring.visible = won || !k.hidden;
+      m.ring.position.set(pos.x, (won ? 0 : lift) + 0.06, pos.z);
       // In the leaves the ring shows faintly through, so a child there can still be found.
-      const leafy = onWall === '"';
+      const leafy = !won && onWall === '"';
       m.ring.material.depthTest = !leafy;
       m.ring.material.opacity = leafy ? (k.active ? 0.75 : 0.4) : k.active ? 1 : 0.5;
       // Up on a ledge the ring is drawn in close, so the ledge shows round it.
@@ -921,8 +987,8 @@ export function createView(container) {
       // A child's own name shows for a moment when they are taken in hand.
       if (k.dash > 0 && k.moving) fx.dash(k.x, k.z, k.dir);
       if (k.active && i !== chosen) { chosen = i; m.named = clock + NAME_TIME; }
-      fade(m.tag, !k.hidden && k.active && clock < (m.named || 0), dt);
-      m.arrow.visible = k.active && !k.hidden;
+      fade(m.tag, !won && !k.hidden && k.active && clock < (m.named || 0), dt);
+      m.arrow.visible = !won && k.active && !k.hidden;
       m.arrow.scale.setScalar(grow);
       // While the name is up, the arrow rides above it.
       const above = m.tag.visible ? 22 * perPixel * m.tag.material.opacity : 0;
@@ -934,11 +1000,11 @@ export function createView(container) {
 
     game.npcs.forEach((n, i) => {
       const m = npcs[i];
-      animate(m, n.x, n.z, n.dir, n.moving, n.state === 'routine' ? 8 : 11, dt);
+      animate(m, n.x, n.z, n.dir, n.moving && live, n.state === 'routine' ? 8 : 11, dt);
       m.root.scale.setScalar(1 + (grow - 1) * 0.35);
       // A lamp is held out in whichever hand is toward the camera, so it is never hidden by its bearer.
       const hand = lamps[i] && m.hand ? (Math.cos(n.dir) - Math.sin(n.dir) >= 0 ? 1 : -1) : 0;
-      m.pose({ clock, phase: m.phase, moving: n.moving, run: n.state !== 'routine' && n.moving && !m.manner?.staff, asleep: n.asleep, eat: n.state === 'eat' && !n.moving, lamp: hand, act: actOf(n, i) });
+      m.pose({ clock, phase: m.phase, moving: n.moving && live, run: n.state !== 'routine' && n.moving && live && !m.manner?.staff, asleep: n.asleep, eat: n.state === 'eat' && !n.moving, lamp: hand, act: actOf(n, i) });
       m.tag.position.set(n.x, m.height + 0.3, n.z);
       const near = Math.hypot(n.x - active.x, n.z - active.z) <= n.def.range * NAME_REACH;
       fade(m.tag, near && !settings.overview, dt);

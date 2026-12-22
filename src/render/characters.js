@@ -1,14 +1,14 @@
 // Who stands where in the cast, and the things that get carried. Everyone faces +x.
 // People are built in people.js and animals in animals.js, from the shapes in rig.js.
 import * as THREE from 'three';
-import { CELL, materials } from './mat.js?v=2af3a41';
-import { Builder } from './geo.js?v=2af3a41';
-import { jar, amphora, bowl, sack, basket, loaf } from './furniture.js?v=2af3a41';
-import { rod } from './rig.js?v=2af3a41';
-import { folkModel } from './people.js?v=2af3a41';
-import { dogModel, lamb, hen, fish } from './animals.js?v=2af3a41';
+import { CELL, materials } from './mat.js?v=5e51009';
+import { Builder } from './geo.js?v=5e51009';
+import { jar, amphora, bowl, sack, basket, loaf } from './furniture.js?v=5e51009';
+import { rod } from './rig.js?v=5e51009';
+import { folkModel } from './people.js?v=5e51009';
+import { dogModel, lamb, hen, fish } from './animals.js?v=5e51009';
 
-export { kidModel } from './people.js?v=2af3a41';
+export { kidModel } from './people.js?v=5e51009';
 
 export const npcModel = (def) => (def.kind === 'dog' ? dogModel(def) : folkModel(def));
 

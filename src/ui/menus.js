@@ -1,10 +1,10 @@
 // The screens between missions: title, the road, town maps, briefings and results. Each returns HTML.
-import { KIDS } from '../sim/kids.js?v=2af3a41';
-import { CAMPAIGN } from '../levels/index.js?v=2af3a41';
-import * as rules from '../sim/campaign.js?v=2af3a41';
-import { parFor } from '../sim/game.js?v=2af3a41';
-import { pic, taskIcon, abilityIcon } from './icons.js?v=2af3a41';
-import { settings } from './settings.js?v=2af3a41';
+import { KIDS } from '../sim/kids.js?v=5e51009';
+import { CAMPAIGN } from '../levels/index.js?v=5e51009';
+import * as rules from '../sim/campaign.js?v=5e51009';
+import { parFor } from '../sim/game.js?v=5e51009';
+import { pic, taskIcon, abilityIcon } from './icons.js?v=5e51009';
+import { settings } from './settings.js?v=5e51009';
 
 const SPLASHES = ['p-first-secret', 'p-little-neri', 'p-strong-tobiah', 'p-clever-tirzah', 'p-warm-bread'];
 const lock = pic('padlock', '🔒');

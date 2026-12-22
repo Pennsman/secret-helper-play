@@ -1,6 +1,6 @@
 // Ephesus: a grand harbour city of marble streets, where Paul taught for two years. Gentle, busy day-of-work levels.
-import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=2af3a41';
-import { stop, person, f, hide, item, work, plan, warmBread, crawler, heavy, high, mend, mission, hideout } from './kit.js?v=2af3a41';
+import { SMALL, NOT_BIG, ALL } from '../sim/fits.js?v=5e51009';
+import { stop, person, f, hide, item, work, plan, warmBread, crawler, heavy, high, mend, mission, hideout } from './kit.js?v=5e51009';
 
 // A. The library: a marble colonnade round a reading hall, a locked scroll room with a crawl hole to the garden.
 let LIB_START;
